@@ -1,0 +1,23 @@
+rules:
+  - id: sql-concatenado
+    languages: [java]
+    severity: ERROR
+    message: SQL montado por concatenação com variável. Use parâmetros na consulta.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$METHOD(<... "$SQL" + $VALUE ...>, ...)
+          - pattern: |
+              String $QUERY = <... "$SQL" + $VALUE ...>;
+              ...
+              $DB.$METHOD($QUERY, ...);
+      - metavariable-pattern:
+          metavariable: $VALUE
+          patterns:
+            - pattern-not: '"..."'
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(query|queryForObject|queryForList|queryForMap|queryForStream|update|batchUpdate|execute|executeQuery|executeUpdate|prepareStatement|createQuery|createNativeQuery)$
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: (?is).*\b(select|insert|update|delete|from|where)\b.*
+      - focus-metavariable: $METHOD
