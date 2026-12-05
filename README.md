@@ -2,9 +2,10 @@
 
 Verificações para quem vai colocar um projeto no ar: um gate decide, por código, se a entrega passa.
 
-Situação: fase 1 pronta (gate com Gitleaks, Semgrep e Trivy). Padrões Java, N+1, regras de negócio e skills vêm nas próximas fases.
+Situação: fases 1 e 2 prontas (Gitleaks, Semgrep, Trivy, padrões Java/Spring e N+1). Regras de negócio e skills vêm nas próximas fases.
 
 - Como usar: [docs/uso.md](docs/uso.md)
+- Projetos Java/Spring: [docs/java.md](docs/java.md)
 - Design: [docs/superpowers/specs](docs/superpowers/specs/)
 - Plano da fase atual: [docs/superpowers/plans](docs/superpowers/plans/)
 

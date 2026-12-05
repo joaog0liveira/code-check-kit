@@ -1,4 +1,4 @@
-# Como usar (fase 1)
+# Como usar
 
 ## Requisitos
 
@@ -20,7 +20,8 @@ java -jar gate/target/codecheck.jar check --projeto C:\caminho\do\projeto
 ```
 
 - `--modo rapido`: segredos (Gitleaks) e padrões no código (Semgrep).
-- `--modo completo` (padrão): inclui dependências e infraestrutura (Trivy).
+- `--modo completo` (padrão): inclui dependências e infraestrutura (Trivy), os testes do projeto, padrões Java e
+  N+1. Veja [java.md](java.md).
 
 Na primeira execução o Docker baixa as imagens (cerca de 520 MB) e o Trivy baixa a base de vulnerabilidades.
 
@@ -45,8 +46,10 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 
 ## Limites desta versão
 
-- Padrões Java, N+1 e regras de negócio ainda não são verificados.
-- Não há exceções: comentários e arquivos de ignorar das ferramentas não valem, e um falso positivo continua barrando.
+- Regras de negócio ainda não são verificadas.
+- Projeto sem testes Java precisa declarar `testes`, `padroes` e `consultas` em `naoSeAplica`.
+- Não há exceções registradas para os scanners: comentários e arquivos de ignorar não valem, e um falso positivo
+  continua barrando. As regras Java podem ser desligadas ou congeladas.
 - Dependências Maven `provided`, `system` e `optional` não são analisadas pelo Trivy; aparecem como aviso.
 - O Trivy usa o cache Maven local (`~/.m2/repository`, somente leitura). Projeto cujas dependências nunca foram
   baixadas depende do Maven Central, que bloqueia temporariamente quem faz muitas consultas (erro 429). Nesse caso o
