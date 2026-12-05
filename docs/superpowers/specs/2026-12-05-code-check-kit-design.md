@@ -1,6 +1,6 @@
 # Code Check Kit — design
 
-> Data: 2026-12-05 · Situação: **aguardando aprovação** · Nada implementado.
+> Data: 2026-12-05 · Situação: **aprovado em 2026-12-05** · Nada implementado.
 
 Trechos marcados com **(proposta)** são decisões minhas, que você pode trocar. O restante veio do que você disse ou do README original ("Claude Security Kit", v0.1).
 
