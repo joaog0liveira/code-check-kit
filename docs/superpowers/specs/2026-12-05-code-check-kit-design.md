@@ -76,11 +76,11 @@ Comando único: `check`. Modos: `rapido` (segredos e Semgrep) e `completo` (tudo
 | Segredos no histórico e nos arquivos ainda não commitados | Gitleaks, com redação | Qualquer achado |
 | Padrões no código | Semgrep, só com regras locais do kit e métricas desligadas | Regra de severidade `ERROR`; `WARNING` só avisa |
 | Dependências e configuração | Trivy | Vulnerabilidade ou configuração `HIGH`/`CRITICAL`; o resto avisa |
-| Padrões Java | Testes do kit, lidos nos relatórios JUnit | Falhou |
+| Padrões Java | Testes do kit, que gravam evidências em `.codecheck/out/` | Alguma regra falhou |
 | N+1 | Testes de integração com o contador do kit | Limite estourado |
 | Regras de negócio | Testes citados nas regras confirmadas | Falhou, sumiu ou foi pulado |
 
-No modo `completo`, o próprio gate executa o comando de testes configurado no projeto, depois de apagar os relatórios anteriores, e só aceita relatórios gerados nessa execução. Relatório antigo nunca conta. Se os testes do kit não aparecem nos relatórios, ou o contador não mediu nenhuma requisição, a verificação correspondente fica `não rodou`.
+No modo `completo`, o próprio gate executa o comando de testes configurado no projeto e só aceita evidências gravadas nessa execução em `.codecheck/out/`, que é limpo antes. Nada é apagado nas pastas de build. Se as regras do kit não deixaram evidência, ou o contador não mediu nenhuma requisição, a verificação correspondente fica `não rodou`. As regras de negócio (fase 3) usam os relatórios JUnit dessa mesma execução.
 
 **(proposta)** OSV-Scanner fica para depois: o Trivy já cobre dependências e há sobreposição.
 
