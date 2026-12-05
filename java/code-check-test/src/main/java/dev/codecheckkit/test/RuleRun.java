@@ -21,25 +21,27 @@ final class RuleRun {
     static void run(RuleId id, JavaClasses classes, ProjectConfig config, Optional<EvidenceWriter> evidence,
             Map<String, String> environment) {
         if (config.disabledRules().containsKey(id)) {
-            record(evidence, id, "desligada", List.of());
+            record(evidence, config, id, "desligada", List.of());
             return;
         }
         if (classes.isEmpty()) {
-            record(evidence, id, "sem-classes", List.of());
+            record(evidence, config, id, "sem-classes", List.of());
             throw new AssertionError("Nenhuma classe analisada: confira os pacotes informados na classe de arquitetura.");
         }
         EvaluationResult result = CodeCheckRules.rule(id).evaluate(classes);
         List<String> violations = config.freeze()
                 ? Freeze.remaining(id, result.getFailureReport().getDetails(), config.root(), environment)
                 : result.getFailureReport().getDetails();
-        record(evidence, id, violations.isEmpty() ? "passou" : "falhou",
+        record(evidence, config, id, violations.isEmpty() ? "passou" : "falhou",
                 violations.stream().limit(MAX_VIOLATIONS).toList());
         if (!violations.isEmpty()) {
             throw new AssertionError(id.id() + ":\n" + String.join("\n", violations));
         }
     }
 
-    private static void record(Optional<EvidenceWriter> evidence, RuleId id, String status, List<String> violations) {
-        evidence.ifPresent(writer -> writer.append(Map.of("regra", id.id(), "situacao", status, "violacoes", violations)));
+    private static void record(Optional<EvidenceWriter> evidence, ProjectConfig config, RuleId id, String status,
+            List<String> violations) {
+        evidence.ifPresent(writer -> writer.append(
+                Map.of("regra", id.id(), "situacao", status, "congelado", config.freeze(), "violacoes", violations)));
     }
 }

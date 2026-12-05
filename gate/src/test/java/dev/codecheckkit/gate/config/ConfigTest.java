@@ -3,6 +3,7 @@ package dev.codecheckkit.gate.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.codecheckkit.annotations.RuleId;
 import dev.codecheckkit.gate.core.Mode;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -62,6 +63,36 @@ class ConfigTest {
     void rejeitaItemNuloOuArquivoVazio() {
         assertRejected("{ \"naoSeAplica\": [ null ] }", "naoSeAplica");
         assertRejected("null", "config.json");
+    }
+
+    @Test
+    void leAsSecoesDeTestesPadroesEConsultas() throws IOException {
+        Config config = loadWith("""
+                { "testes": { "comando": ["mvnw", "verify"] },
+                  "padroes": { "desligadas": [ { "regra": "injecao-por-campo", "motivo": "legado" } ], "congelar": true },
+                  "consultas": { "maxRepetidas": 3, "maxTotal": 30 },
+                  "naoSeAplica": [ { "verificacao": "consultas", "motivo": "sem banco" } ] }
+                """);
+        assertThat(config.testCommand()).containsExactly("mvnw", "verify");
+        assertThat(config.disabledRules()).containsEntry(RuleId.FIELD_INJECTION, "legado");
+        assertThat(config.freeze()).isTrue();
+        assertThat(config.maxRepeated()).isEqualTo(3);
+        assertThat(config.maxTotal()).isEqualTo(30);
+        assertThat(config.notApplicable()).containsKey("consultas");
+        Config defaults = loadWith("{}");
+        assertThat(defaults.testCommand()).isEmpty();
+        assertThat(defaults.maxRepeated()).isEqualTo(5);
+        assertThat(defaults.maxTotal()).isNull();
+    }
+
+    @Test
+    void rejeitaRegraComandoOuLimiteInvalidos() {
+        assertRejected("{\"padroes\":{\"desligadas\":[{\"regra\":\"nao-existe\",\"motivo\":\"x\"}]}}", "nao-existe");
+        assertRejected("{\"padroes\":{\"desligadas\":[{\"regra\":\"injecao-por-campo\"}]}}", "motivo");
+        assertRejected("{\"testes\":{\"comando\":[]}}", "comando");
+        assertRejected("{\"testes\":{\"comando\":[\" \"]}}", "comando");
+        assertRejected("{\"consultas\":{\"maxRepetidas\":0}}", "maxRepetidas");
+        assertRejected("{\"consultas\":{\"maxTotal\":-1}}", "maxTotal");
     }
 
     @Test

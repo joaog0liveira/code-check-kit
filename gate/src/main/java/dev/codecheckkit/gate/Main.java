@@ -7,6 +7,10 @@ import dev.codecheckkit.gate.process.SystemCommandRunner;
 import dev.codecheckkit.gate.scanners.GitleaksScanner;
 import dev.codecheckkit.gate.scanners.SemgrepScanner;
 import dev.codecheckkit.gate.scanners.TrivyScanner;
+import dev.codecheckkit.gate.tests.ArchitectureScanner;
+import dev.codecheckkit.gate.tests.ProjectTestsScanner;
+import dev.codecheckkit.gate.tests.QueryScanner;
+import dev.codecheckkit.gate.tests.TestRun;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -45,7 +49,9 @@ public final class Main {
             if (!Files.isDirectory(project)) {
                 throw new ConfigException("A pasta do projeto não existe: " + project);
             }
-            Gate gate = new Gate(List.of(new GitleaksScanner(), new SemgrepScanner(), new TrivyScanner()),
+            TestRun tests = new TestRun();
+            Gate gate = new Gate(List.of(new GitleaksScanner(), new SemgrepScanner(), new TrivyScanner(),
+                    new ProjectTestsScanner(tests), new ArchitectureScanner(tests), new QueryScanner(tests)),
                     new SystemCommandRunner());
             GateDecision decision = gate.check(project, mode);
             out.println(Files.readString(project.resolve(".codecheck/out/summary.md"), StandardCharsets.UTF_8));

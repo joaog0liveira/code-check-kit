@@ -1,5 +1,6 @@
 package dev.codecheckkit.gate.support;
 
+import dev.codecheckkit.gate.config.Config;
 import dev.codecheckkit.gate.config.Images;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
@@ -18,6 +19,6 @@ public final class Contexts {
     public static ScanContext of(Path project, CommandRunner runner) throws IOException {
         Path out = Files.createDirectories(project.resolve(".codecheck").resolve("out"));
         Files.writeString(out.resolve(".gitignore"), "*\n");
-        return new ScanContext(project, out, RULES, Mode.FULL, Images.load(), runner);
+        return new ScanContext(project, out, RULES, Mode.FULL, Images.load(), runner, Config.load(project));
     }
 }

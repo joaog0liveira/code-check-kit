@@ -110,7 +110,7 @@ class GateTest {
         new Gate(List.of(found), runner).check(project, Mode.FULL);
         assertThat(summary())
                 .contains("abc123", "completo", "semgrep/semgrep", "achou", "regra arquivo:20", "mais 5", "BARRADO",
-                        "Padrões Java, N+1 e regras de negócio ainda não são verificados por esta versão.")
+                        "Regras de negócio ainda não são verificadas por esta versão.")
                 .doesNotContain("regra arquivo:21");
     }
 

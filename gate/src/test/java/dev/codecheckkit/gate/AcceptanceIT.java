@@ -29,7 +29,18 @@ class AcceptanceIT {
         Path project = Repos.init(temp.resolve(name));
         Fixtures.copy("trivy/limpo", project);
         Fixtures.copy("semgrep/limpo", project.resolve("src"));
+        withoutJavaTests(project);
         return project;
+    }
+
+    /** Estes exemplos não compilam: as verificações que dependem de testes são cobertas à parte. */
+    private static void withoutJavaTests(Path project) throws IOException {
+        write(project, ".codecheck/config.json", """
+                { "naoSeAplica": [
+                    { "verificacao": "testes", "motivo": "exemplo sem testes" },
+                    { "verificacao": "padroes", "motivo": "exemplo sem testes" },
+                    { "verificacao": "consultas", "motivo": "exemplo sem testes" } ] }
+                """);
     }
 
     private Run check(Path project, Map<String, String> environment) throws IOException, InterruptedException {
@@ -86,6 +97,7 @@ class AcceptanceIT {
         Path project = Repos.init(temp.resolve("dependencia"));
         Fixtures.copy("trivy/vulneravel", project);
         Fixtures.copy("semgrep/limpo", project.resolve("src"));
+        withoutJavaTests(project);
         commitAll(project);
         Run run = check(project);
         assertThat(run.exit()).as(run.output()).isEqualTo(1);

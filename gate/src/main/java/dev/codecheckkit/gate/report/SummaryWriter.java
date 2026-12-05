@@ -38,7 +38,7 @@ public final class SummaryWriter {
             }
         }
         text.append("\nRelatórios das ferramentas: .codecheck/out/\n");
-        text.append("Padrões Java, N+1 e regras de negócio ainda não são verificados por esta versão.\n");
+        text.append("Regras de negócio ainda não são verificadas por esta versão.\n");
         text.append("Ausência de alertas não garante que o projeto é seguro.\n");
         text.append("\n**Decisão: ").append(decisionLabel(decision.exitCode())).append("**\n");
         return text.toString();

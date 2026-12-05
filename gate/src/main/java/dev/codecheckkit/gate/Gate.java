@@ -45,7 +45,7 @@ public class Gate {
 
         List<CheckResult> results = new ArrayList<>();
         try (RulesBundle rules = RulesBundle.extract()) {
-            ScanContext context = new ScanContext(project, out, rules.directory(), mode, images, runner);
+            ScanContext context = new ScanContext(project, out, rules.directory(), mode, images, runner, config);
             for (Scanner scanner : scanners) {
                 if (!scanner.runsIn(mode)) {
                     continue;
