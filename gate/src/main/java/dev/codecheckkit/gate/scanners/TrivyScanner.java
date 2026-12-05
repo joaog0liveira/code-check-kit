@@ -29,6 +29,17 @@ public class TrivyScanner implements Scanner {
             Pattern.compile("\\[pom\\] Repository error\\s+err=\"([^\\s\"]+)");
     private static final Pattern SUPPRESSION = Pattern.compile("(#|//|/\\*)\\s*(trivy|tfsec):ignore:");
 
+    private final Path mavenRepository;
+
+    public TrivyScanner() {
+        this(Path.of(System.getProperty("user.home"), ".m2", "repository"));
+    }
+
+    /** O cache local evita baixar os mesmos POMs a cada análise, o que leva o Maven Central a bloquear o IP. */
+    public TrivyScanner(Path mavenRepository) {
+        this.mavenRepository = mavenRepository;
+    }
+
     @Override
     public String id() {
         return ID;
@@ -48,7 +59,11 @@ public class TrivyScanner implements Scanner {
         }
         Path report = context.outDir().resolve("trivy.json");
         Files.deleteIfExists(report);
-        ProcessOutcome outcome = context.runner().run(DockerCommand.image(context.images().trivy())
+        DockerCommand docker = DockerCommand.image(context.images().trivy());
+        if (Files.isDirectory(mavenRepository)) {
+            docker.readOnly(mavenRepository, "/root/.m2/repository");
+        }
+        ProcessOutcome outcome = context.runner().run(docker
                 .readOnly(context.projectDir(), "/src")
                 .writable(context.outDir(), "/out")
                 .volume("codecheck-trivy-cache", "/root/.cache/trivy")

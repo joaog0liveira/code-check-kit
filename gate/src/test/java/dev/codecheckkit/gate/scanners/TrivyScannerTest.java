@@ -142,6 +142,17 @@ class TrivyScannerTest {
     }
 
     @Test
+    void usaOCacheMavenLocalSomenteParaLeitura(@TempDir Path cache) throws IOException {
+        mavenProject();
+        FakeRunner runner = new FakeRunner(command -> exit(1, "", ""));
+        new TrivyScanner(cache).run(Contexts.of(project, runner));
+        assertThat(runner.commands.getLast())
+                .contains("type=bind,source=" + cache.toAbsolutePath() + ",target=/root/.m2/repository,readonly");
+        new TrivyScanner(cache.resolve("nao-existe")).run(Contexts.of(project, runner));
+        assertThat(runner.commands.getLast()).noneMatch(argument -> argument.contains("/root/.m2"));
+    }
+
+    @Test
     void erroDeRepositorioNaoConta() throws IOException {
         mavenProject();
         assertNotRun(0, report(LIB, ""),
