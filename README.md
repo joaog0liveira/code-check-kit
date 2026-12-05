@@ -2,7 +2,7 @@
 
 Verificações para quem vai colocar um projeto no ar: um gate decide, por código, se a entrega passa.
 
-Situação: em construção (fase 1). Nada publicado.
+Situação: fase 1 pronta (gate com Gitleaks, Semgrep e Trivy). Padrões Java, N+1, regras de negócio e skills vêm nas próximas fases.
 
 - Como usar: [docs/uso.md](docs/uso.md)
 - Design: [docs/superpowers/specs](docs/superpowers/specs/)
