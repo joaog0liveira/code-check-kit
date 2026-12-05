@@ -122,6 +122,23 @@ class GitleaksIT {
     }
 
     @Test
+    void gitattributesNaoEscondeSegredoCommitado() throws IOException {
+        write(project, ".gitattributes", "*.java -diff\n");
+        write(project, "src/A.java", secretSource());
+        commitAll(project);
+        assertFound();
+    }
+
+    @Test
+    void marcarComoBinarioDepoisNaoEscondeOHistorico() throws IOException {
+        write(project, "src/A.java", secretSource());
+        commitAll(project);
+        write(project, ".gitattributes", "*.java binary\n");
+        commitAll(project);
+        assertFound();
+    }
+
+    @Test
     void cloneRasoNaoConta() throws IOException {
         commitAll(project);
         write(project, "b.txt", "b\n");

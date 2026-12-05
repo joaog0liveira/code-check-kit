@@ -43,7 +43,8 @@ public class SemgrepScanner implements Scanner {
                 .env("GIT_CONFIG_KEY_0", "safe.directory")
                 .env("GIT_CONFIG_VALUE_0", "*")
                 .args("semgrep", "scan", "--config", "/rules", "--metrics=off", "--disable-version-check",
-                        "--disable-nosem", "--x-ignore-semgrepignore-files", "--error", "--exclude", ".codecheck",
+                        "--disable-nosem", "--x-ignore-semgrepignore-files", "--max-target-bytes", "0",
+                        "--error", "--exclude", ".codecheck",
                         "--json", "--output", "/out/semgrep.json", "/src")
                 .build(), Duration.ofMinutes(15));
         if (outcome.timedOut()) {

@@ -1,6 +1,7 @@
 package dev.codecheckkit.gate;
 
 import dev.codecheckkit.gate.config.Config;
+import dev.codecheckkit.gate.config.ConfigException;
 import dev.codecheckkit.gate.config.Images;
 import dev.codecheckkit.gate.core.CheckResult;
 import dev.codecheckkit.gate.core.GateDecision;
@@ -13,7 +14,9 @@ import dev.codecheckkit.gate.report.SummaryWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +33,9 @@ public class Gate {
 
     public GateDecision check(Path projectDir, Mode mode) throws IOException {
         Path project = projectDir.toAbsolutePath().normalize();
+        Path codecheck = project.resolve(".codecheck");
+        requirePlainFolder(codecheck);
+        requirePlainFolder(codecheck.resolve("out"));
         Config config = Config.load(project);
         Images images = Images.load();
         Path out = project.resolve(".codecheck").resolve("out");
@@ -53,6 +59,17 @@ public class Gate {
                 SummaryWriter.render(decision, mode, commit(project), ZonedDateTime.now(), images),
                 StandardCharsets.UTF_8);
         return decision;
+    }
+
+    /** Um link ou junção aqui faria o gate apagar e escrever em pastas de fora do projeto. */
+    private static void requirePlainFolder(Path folder) throws IOException {
+        if (!Files.exists(folder, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        BasicFileAttributes attributes = Files.readAttributes(folder, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isDirectory() || attributes.isSymbolicLink() || attributes.isOther()) {
+            throw new ConfigException(folder + " precisa ser uma pasta comum, não um link.");
+        }
     }
 
     private static CheckResult run(Scanner scanner, ScanContext context) {

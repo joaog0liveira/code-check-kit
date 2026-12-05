@@ -165,6 +165,26 @@ class TrivyScannerTest {
         assertNotRun(0, "{\"Results\":[]}", "", "gradle.lockfile");
     }
 
+    private static final String DOCKERFILE_ONLY = "{\"Results\":[{\"Target\":\"Dockerfile\",\"Class\":\"config\"}]}";
+
+    @Test
+    void packageJsonComDependenciasSemLockfileNaoConta() throws IOException {
+        write(project, "web/package.json", "{\"dependencies\":{\"a\":\"1\"}}");
+        write(project, "package-lock.json", "{}");
+        assertNotRun(0, DOCKERFILE_ONLY, "", "web/package.json");
+    }
+
+    @Test
+    void packageJsonComLockfileOuSemDependenciasPassa() throws IOException {
+        write(project, "package.json", "{\"workspaces\":[\"pacotes/*\"]}");
+        write(project, "yarn.lock", "");
+        write(project, "pacotes/a/package.json", "{\"dependencies\":{\"a\":\"1\"}}");
+        write(project, "solto/package.json", "{\"name\":\"sem-dependencias\"}");
+        write(project, "outro/package.json", "{\"dependencies\":{\"a\":\"1\"}}");
+        write(project, "outro/pnpm-lock.yaml", "");
+        assertThat(scan(0, DOCKERFILE_ONLY, "").status()).isEqualTo(Status.PASSED);
+    }
+
     @Test
     void nadaAnalisadoNaoConta() throws IOException {
         write(project, "README.md", "x");

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -30,6 +31,8 @@ class GitleaksScannerTest {
     private int dockerExit;
     private String report = "[]";
     private String stderr = "";
+    private String submodules = "";
+    private String untracked = "";
 
     @BeforeEach
     void repository() throws IOException {
@@ -43,6 +46,12 @@ class GitleaksScannerTest {
             }
             if (command.contains("--verify")) {
                 return exit(0, "abc\n", "");
+            }
+            if (command.contains("--stage")) {
+                return exit(0, submodules, "");
+            }
+            if (command.contains("--others") && !command.contains("--cached")) {
+                return exit(0, untracked, "");
             }
             return exit(0, "", "");
         }
@@ -108,6 +117,34 @@ class GitleaksScannerTest {
     void erroNoStderrNaoConta() throws IOException {
         stderr = "10:01PM ERR error=\"stderr is not empty\"\n";
         assertNotRun("erro");
+    }
+
+    @Test
+    void arquivoDeIgnorarQueNaoEhArquivoComumNaoConta() throws IOException {
+        Files.createDirectories(project.resolve(".gitleaksignore"));
+        assertNotRun(".gitleaksignore");
+    }
+
+    @Test
+    void arquivoDeIgnorarComoLinkNaoConta() throws IOException {
+        try {
+            Files.createSymbolicLink(project.resolve(".gitleaksignore"), Path.of("destino-que-nao-existe"));
+        } catch (IOException | UnsupportedOperationException e) {
+            Assumptions.abort("esta máquina não permite criar links simbólicos");
+        }
+        assertNotRun(".gitleaksignore");
+    }
+
+    @Test
+    void submoduloNaoConta() throws IOException {
+        submodules = "160000 0123456789012345678901234567890123456789 0\tlibs/outra\0";
+        assertNotRun("libs/outra");
+    }
+
+    @Test
+    void repositorioAninhadoNaoConta() throws IOException {
+        untracked = "copiado/\0";
+        assertNotRun("copiado/");
     }
 
     @Test

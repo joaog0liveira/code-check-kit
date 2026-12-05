@@ -62,6 +62,19 @@ public class GitRepo {
         return existing(new LinkedHashSet<>(list("ls-files", "-z", "--cached", "--others", "--exclude-standard")));
     }
 
+    /** Submódulos e repositórios aninhados: o Git os lista como uma entrada só, sem os arquivos de dentro. */
+    public List<String> innerRepositories() throws IOException {
+        List<String> found = new ArrayList<>();
+        for (String entry : list("ls-files", "--stage", "-z")) {
+            if (entry.startsWith("160000 ")) {
+                found.add(entry.substring(entry.indexOf('\t') + 1));
+            }
+        }
+        list("ls-files", "-z", "--others", "--exclude-standard").stream()
+                .filter(name -> name.endsWith("/")).forEach(found::add);
+        return found;
+    }
+
     private List<Path> existing(Set<String> names) {
         List<Path> files = new ArrayList<>();
         for (String name : names) {

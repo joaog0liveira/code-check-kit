@@ -3,7 +3,9 @@ package dev.codecheckkit.gate;
 import static dev.codecheckkit.gate.support.FakeRunner.exit;
 import static dev.codecheckkit.gate.support.Repos.write;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.codecheckkit.gate.config.ConfigException;
 import dev.codecheckkit.gate.core.CheckResult;
 import dev.codecheckkit.gate.core.GateDecision;
 import dev.codecheckkit.gate.core.Mode;
@@ -110,6 +112,28 @@ class GateTest {
                 .contains("abc123", "completo", "semgrep/semgrep", "achou", "regra arquivo:20", "mais 5", "BARRADO",
                         "Padrões Java, N+1 e regras de negócio ainda não são verificados por esta versão.")
                 .doesNotContain("regra arquivo:21");
+    }
+
+    @Test
+    void naoApagaNadaAtravesDeUmLinkEmCodecheck(@TempDir Path elsewhere) throws Exception {
+        write(elsewhere, "out/importante.txt", "nao apagar");
+        link(project.resolve(".codecheck"), elsewhere);
+        try {
+            assertThatThrownBy(() -> new Gate(List.of(passing("semgrep", true)), runner).check(project, Mode.FULL))
+                    .isInstanceOf(ConfigException.class).hasMessageContaining(".codecheck");
+            assertThat(elsewhere.resolve("out/importante.txt")).exists();
+        } finally {
+            Files.delete(project.resolve(".codecheck"));
+        }
+    }
+
+    private static void link(Path link, Path target) throws Exception {
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            Process process = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).start();
+            assertThat(process.waitFor()).isZero();
+        } else {
+            Files.createSymbolicLink(link, target);
+        }
     }
 
     private static int main(String... args) {

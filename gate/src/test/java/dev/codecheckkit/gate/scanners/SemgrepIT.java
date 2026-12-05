@@ -64,7 +64,9 @@ class SemgrepIT {
                     }
                 }
                 """);
-        assertThat(scan().blocking()).isTrue();
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isTrue();
     }
 
     @Test
@@ -80,6 +82,17 @@ class SemgrepIT {
                 """);
         commitAll(project);
         assertThat(scan().evidence()).containsExactly("sql-concatenado src/test/java/R.java:4");
+    }
+
+    @Test
+    void arquivoGrandeTambemEhAnalisado() throws IOException {
+        String filler = "    // enchimento para passar de um megabyte\n".repeat(30_000);
+        write(project, "G.java", "class G {\n    java.sql.Statement st;\n" + filler
+                + "    void f(String id) throws Exception { st.executeQuery(\"select * from t where id = \" + id); }\n}\n");
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isTrue();
     }
 
     @Test

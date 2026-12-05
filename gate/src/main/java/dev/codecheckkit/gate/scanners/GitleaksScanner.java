@@ -10,6 +10,7 @@ import dev.codecheckkit.gate.process.DockerCommand;
 import dev.codecheckkit.gate.process.ProcessOutcome;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
@@ -48,6 +49,15 @@ public class GitleaksScanner implements Scanner {
         if (repo.isShallow()) {
             return CheckResult.notRun(ID,
                     "Clone raso: o histórico não está completo. No GitHub Actions use 'fetch-depth: 0'.");
+        }
+        Path ignoreFile = context.projectDir().resolve(".gitleaksignore");
+        if (Files.exists(ignoreFile, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(ignoreFile, LinkOption.NOFOLLOW_LINKS)) {
+            return CheckResult.notRun(ID, ".gitleaksignore é um link ou não é um arquivo comum: remova-o.");
+        }
+        List<String> inner = repo.innerRepositories();
+        if (!inner.isEmpty()) {
+            return CheckResult.notRun(ID, "Submódulos ou repositórios dentro do projeto não são analisados: "
+                    + String.join(", ", inner));
         }
         List<String> evidence = new ArrayList<>();
         if (repo.hasCommits()) {
@@ -90,14 +100,20 @@ public class GitleaksScanner implements Scanner {
         if (Files.exists(source.resolve(".gitleaksignore"))) {
             docker.readOnly(rules.resolve("sem-ignorados"), "/src/.gitleaksignore");
         }
+        List<String> arguments = new ArrayList<>(List.of(command, "--redact", "--ignore-gitleaks-allow",
+                "--no-banner", "--no-color", "--exit-code", String.valueOf(LEAKS), "--config", "/rules/gitleaks.toml",
+                "--gitleaks-ignore-path", "/rules/sem-ignorados",
+                "--report-format", "json", "--report-path", "/out/" + reportName));
+        if (command.equals("git")) {
+            // Sem --text, um .gitattributes com "-diff" ou "binary" tira o conteúdo do histórico analisado.
+            arguments.add("--log-opts=--all --full-history --text");
+        }
+        arguments.add("/src");
         ProcessOutcome outcome = context.runner().run(docker
                 .env("GIT_CONFIG_COUNT", "1")
                 .env("GIT_CONFIG_KEY_0", "safe.directory")
                 .env("GIT_CONFIG_VALUE_0", "*")
-                .args(command, "--redact", "--ignore-gitleaks-allow", "--no-banner", "--no-color",
-                        "--exit-code", String.valueOf(LEAKS), "--config", "/rules/gitleaks.toml",
-                        "--gitleaks-ignore-path", "/rules/sem-ignorados",
-                        "--report-format", "json", "--report-path", "/out/" + reportName, "/src")
+                .args(arguments.toArray(String[]::new))
                 .build(), Duration.ofMinutes(10));
         if (outcome.timedOut()) {
             return "tempo esgotado.";
