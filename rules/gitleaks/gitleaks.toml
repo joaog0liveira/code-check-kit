@@ -1,0 +1,3 @@
+# Configuração do kit: as regras padrão do Gitleaks, sem exceções do projeto analisado.
+[extend]
+useDefault = true
