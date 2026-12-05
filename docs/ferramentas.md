@@ -32,3 +32,4 @@ por digest. Antes de trocar qualquer versão, leia os avisos de segurança do fo
 | Trivy e dependência sem versão resolvida | pacote listado sem `Version` | `não rodou` |
 | Trivy e `.trivyignore` | desligado com `--ignorefile ""` | sem efeito |
 | Trivy e comentário `#trivy:ignore:...` | **é obedecido e não há opção para desligar** | o gate procura esses comentários e barra |
+| Trivy e dependências `provided`, `system` ou `optional` | **não são analisadas** | aparecem como aviso no resultado |

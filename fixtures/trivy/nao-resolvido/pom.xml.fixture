@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>exemplo</groupId>
+  <artifactId>nao-resolvido</artifactId>
+  <version>1.0.0</version>
+  <dependencies>
+    <dependency><groupId>dev.codecheckkit.inexistente</groupId><artifactId>nada</artifactId><version>9.9.9</version></dependency>
+  </dependencies>
+</project>
