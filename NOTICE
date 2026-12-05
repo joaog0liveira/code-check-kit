@@ -1,0 +1,7 @@
+Code Check Kit
+
+Licenciado sob a Apache License 2.0 (veja LICENSE).
+
+Bibliotecas usadas pelo gate: Jackson (Apache-2.0).
+Usadas somente nos testes: JUnit (EPL-2.0) e AssertJ (Apache-2.0).
+As ferramentas externas executadas em contêiner estão em docs/ferramentas.md.

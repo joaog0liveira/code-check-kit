@@ -1,0 +1,5 @@
+.superpowers/
+target/
+.codecheck/out/
+.idea/
+*.iml
