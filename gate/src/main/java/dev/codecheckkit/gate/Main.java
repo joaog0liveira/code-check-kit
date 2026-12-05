@@ -1,0 +1,62 @@
+package dev.codecheckkit.gate;
+
+import dev.codecheckkit.gate.config.ConfigException;
+import dev.codecheckkit.gate.core.GateDecision;
+import dev.codecheckkit.gate.core.Mode;
+import dev.codecheckkit.gate.process.SystemCommandRunner;
+import dev.codecheckkit.gate.scanners.GitleaksScanner;
+import dev.codecheckkit.gate.scanners.SemgrepScanner;
+import dev.codecheckkit.gate.scanners.TrivyScanner;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+public final class Main {
+
+    private static final String USAGE = "Uso: java -jar codecheck.jar check [--modo rapido|completo] [--projeto <pasta>]";
+
+    private Main() {}
+
+    public static void main(String[] args) {
+        System.exit(run(args, System.out, System.err));
+    }
+
+    static int run(String[] args, PrintStream out, PrintStream err) {
+        try {
+            if (args.length == 0 || !args[0].equals("check")) {
+                throw new ConfigException(USAGE);
+            }
+            Mode mode = Mode.FULL;
+            Path project = Path.of("");
+            for (int i = 1; i < args.length; i += 2) {
+                if (i + 1 >= args.length) {
+                    throw new ConfigException("Falta o valor de " + args[i] + ". " + USAGE);
+                }
+                switch (args[i]) {
+                    case "--modo" -> mode = Mode.parse(args[i + 1]);
+                    case "--projeto" -> project = Path.of(args[i + 1]);
+                    default -> throw new ConfigException("Opção desconhecida: " + args[i] + ". " + USAGE);
+                }
+            }
+            project = project.toAbsolutePath().normalize();
+            if (!Files.isDirectory(project)) {
+                throw new ConfigException("A pasta do projeto não existe: " + project);
+            }
+            Gate gate = new Gate(List.of(new GitleaksScanner(), new SemgrepScanner(), new TrivyScanner()),
+                    new SystemCommandRunner());
+            GateDecision decision = gate.check(project, mode);
+            out.println(Files.readString(project.resolve(".codecheck/out/summary.md"), StandardCharsets.UTF_8));
+            return decision.exitCode();
+        } catch (ConfigException e) {
+            err.println(e.getMessage());
+            return GateDecision.CONFIG_ERROR;
+        } catch (IOException | RuntimeException e) {
+            // Falha do próprio gate: nada pode ser dado como verificado.
+            err.println("O gate não conseguiu terminar: " + e.getMessage());
+            return GateDecision.BLOCKED_NOT_RUN;
+        }
+    }
+}

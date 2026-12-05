@@ -1,0 +1,130 @@
+package dev.codecheckkit.gate;
+
+import static dev.codecheckkit.gate.support.FakeRunner.exit;
+import static dev.codecheckkit.gate.support.Repos.write;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.core.GateDecision;
+import dev.codecheckkit.gate.core.Mode;
+import dev.codecheckkit.gate.core.ScanContext;
+import dev.codecheckkit.gate.core.Scanner;
+import dev.codecheckkit.gate.core.Status;
+import dev.codecheckkit.gate.scanners.SemgrepScanner;
+import dev.codecheckkit.gate.support.FakeRunner;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class GateTest {
+
+    @TempDir
+    Path project;
+
+    private final List<String> called = new ArrayList<>();
+    private final FakeRunner runner = new FakeRunner(command -> exit(0, "abc123\n", ""));
+
+    private Scanner scanner(String id, boolean quick, Function<ScanContext, CheckResult> behavior) {
+        return new Scanner() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public boolean runsIn(Mode mode) {
+                return quick || mode == Mode.FULL;
+            }
+
+            @Override
+            public CheckResult run(ScanContext context) {
+                called.add(id);
+                return behavior.apply(context);
+            }
+        };
+    }
+
+    private Scanner passing(String id, boolean quick) {
+        return scanner(id, quick, context -> CheckResult.passed(id, 0));
+    }
+
+    private String summary() throws IOException {
+        return Files.readString(project.resolve(".codecheck/out/summary.md"));
+    }
+
+    @Test
+    void modoRapidoNaoChamaOQueEhSoDoCompleto() throws IOException {
+        new Gate(List.of(passing("semgrep", true), passing("trivy", false)), runner).check(project, Mode.QUICK);
+        assertThat(called).containsExactly("semgrep");
+    }
+
+    @Test
+    void falhaDeUmScannerViraNaoRodouEOsOutrosContinuam() throws IOException {
+        Scanner broken = scanner("gitleaks", true, context -> {
+            throw new IllegalStateException("quebrou");
+        });
+        GateDecision decision = new Gate(List.of(broken, passing("semgrep", true)), runner).check(project, Mode.FULL);
+        assertThat(decision.exitCode()).isEqualTo(2);
+        assertThat(decision.results().getFirst().status()).isEqualTo(Status.NOT_RUN);
+        assertThat(called).containsExactly("gitleaks", "semgrep");
+        assertThat(summary()).contains("não rodou", "quebrou");
+    }
+
+    @Test
+    void declaradoNaoAplicavelNaoExecuta() throws IOException {
+        write(project, ".codecheck/config.json",
+                "{\"naoSeAplica\":[{\"verificacao\":\"trivy\",\"motivo\":\"sem dependências\"}]}");
+        GateDecision decision = new Gate(List.of(passing("semgrep", true), passing("trivy", false)), runner)
+                .check(project, Mode.FULL);
+        assertThat(called).containsExactly("semgrep");
+        assertThat(decision.exitCode()).isZero();
+        assertThat(summary()).contains("não se aplica", "sem dependências");
+    }
+
+    @Test
+    void relatorioDeExecucaoAnteriorNaoConta() throws IOException {
+        write(project, ".codecheck/out/semgrep.json",
+                "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"/src/A.java\"]}}");
+        GateDecision decision = new Gate(List.of(new SemgrepScanner()), runner).check(project, Mode.FULL);
+        assertThat(decision.exitCode()).isEqualTo(2);
+        assertThat(project.resolve(".codecheck/out/.gitignore")).hasContent("*");
+    }
+
+    @Test
+    void resumoMostraDecisaoEvidenciasELimites() throws IOException {
+        List<String> evidence = new ArrayList<>();
+        for (int i = 1; i <= 25; i++) {
+            evidence.add("regra arquivo:" + i);
+        }
+        Scanner found = scanner("semgrep", true, context -> CheckResult.found("semgrep", true, 0, evidence));
+        new Gate(List.of(found), runner).check(project, Mode.FULL);
+        assertThat(summary())
+                .contains("abc123", "completo", "semgrep/semgrep", "achou", "regra arquivo:20", "mais 5", "BARRADO",
+                        "Padrões Java, N+1 e regras de negócio ainda não são verificados por esta versão.")
+                .doesNotContain("regra arquivo:21");
+    }
+
+    private static int main(String... args) {
+        PrintStream sink = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+        return Main.run(args, sink, sink);
+    }
+
+    @Test
+    void usoOuConfiguracaoInvalidaSaiComTres() throws IOException {
+        assertThat(main()).isEqualTo(3);
+        assertThat(main("limpar")).isEqualTo(3);
+        assertThat(main("check", "--modo")).isEqualTo(3);
+        assertThat(main("check", "--modo", "tudo")).isEqualTo(3);
+        assertThat(main("check", "--projeto", project.resolve("nao-existe").toString())).isEqualTo(3);
+        write(project, ".codecheck/config.json", "{{");
+        assertThat(main("check", "--projeto", project.toString())).isEqualTo(3);
+    }
+}

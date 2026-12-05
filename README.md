@@ -4,6 +4,7 @@ Verificações para quem vai colocar um projeto no ar: um gate decide, por códi
 
 Situação: em construção (fase 1). Nada publicado.
 
+- Como usar: [docs/uso.md](docs/uso.md)
 - Design: [docs/superpowers/specs](docs/superpowers/specs/)
 - Plano da fase atual: [docs/superpowers/plans](docs/superpowers/plans/)
 
