@@ -68,4 +68,10 @@ class RuleRunTest {
                 config(Map.of(RuleId.FIELD_INJECTION, "legado")), writer());
         assertThat(evidence()).contains("\"situacao\":\"desligada\"");
     }
+
+    @Test
+    void registraOsModulosAnalisados() throws IOException {
+        RuleRun.run(RuleId.FIELD_INJECTION, samples("injection.good"), config(Map.of()), writer());
+        assertThat(evidence()).contains("\"modulos\":[\"").contains("java/code-check-test\"]");
+    }
 }

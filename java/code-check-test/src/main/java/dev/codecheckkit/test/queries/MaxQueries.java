@@ -17,6 +17,6 @@ public @interface MaxQueries {
     /** Total de consultas permitido. */
     int value();
 
-    /** Repetições permitidas da mesma consulta; negativo mantém o limite do projeto. */
+    /** Repetições permitidas da mesma consulta. Só aperta: acima do limite do projeto, vale o do projeto. */
     int repeated() default -1;
 }

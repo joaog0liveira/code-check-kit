@@ -172,7 +172,6 @@ class QueryCountTest {
             }
             assertThat(wrapped.unwrap(HikariDataSource.class)).isNotNull();
             assertThat(wrapped.getHikariPoolMXBean().getTotalConnections()).isPositive();
-            assertThat(context.getBean(RequestQueryFilter.class)).isNotNull();
         }
     }
 
@@ -183,5 +182,13 @@ class QueryCountTest {
         QueryRecorder.start();
         new JdbcTemplate(outer).queryForObject("select 1", Integer.class);
         assertThat(QueryRecorder.stop().total()).isEqualTo(1);
+    }
+
+    @Test
+    @Order(10)
+    @MaxQueries(value = 1000, repeated = 1000)
+    void repeticaoNaoPodeSerAfrouxadaPeloTeste() {
+        assertThatThrownBy(() -> mvc(writer()).perform(get("/iguais/6")))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("limite 5");
     }
 }

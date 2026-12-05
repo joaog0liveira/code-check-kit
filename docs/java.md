@@ -54,7 +54,8 @@ class ArquiteturaTest extends CodeCheckArchitectureTest {
 
 O contador liga sozinho em testes que sobem o Spring. Ele precisa de um teste que **faça a requisição com várias
 linhas de dados**: com uma linha só, um N+1 não aparece. Barra quando a mesma consulta roda mais de 5 vezes numa
-requisição. `@MaxQueries(n)` limita o total de um teste.
+requisição. `@MaxQueries(n)` define o total de um teste; se passar do `maxTotal` do projeto, o resumo avisa.
+A repetição um teste só consegue apertar, nunca afrouxar.
 
 ## 5. Configuração (opcional)
 
@@ -85,6 +86,16 @@ $env:CODECHECK_CONGELAR = '1'; .\mvnw.cmd test; $env:CODECHECK_CONGELAR = '0'
 
 ## Limites
 
+- A verificação `testes` só passa quando a biblioteca viu testes do projeto rodarem (JUnit 5 ou Vintage). Sem a
+  biblioteca, ou com testes pulados, o resultado é `não rodou`.
+- Em projeto multimódulo, todo módulo com `src/main/java` precisa ser alcançado por uma classe de arquitetura:
+  uma por módulo, ou uma num módulo que dependa dos demais.
+- Se nenhuma requisição medida fizer consulta, `consultas` é `não rodou`.
+- Uma consulta cujo texto não dá para separar dos valores com segurança aparece como `<consulta não normalizável>`.
+- `@Secured`, `@RolesAllowed` e `@PostAuthorize` não contam como autorização nesta versão: desligue a regra se o
+  projeto usa só esses.
+- Mapeadores MapStruct com `componentModel = "spring"` e `uses` geram injeção por campo: use
+  `injectionStrategy = InjectionStrategy.CONSTRUCTOR`.
 - Só é medido o que os testes exercitam. Consultas em threads assíncronas ficam fora.
 - `@MaxQueries` vale quando a requisição roda na thread do teste (`MockMvc`). Com servidor real, vale o limite do projeto.
 - Com servidor real, o teste vê uma resposta quebrada quando o limite estoura; a explicação está na seção `consultas`.

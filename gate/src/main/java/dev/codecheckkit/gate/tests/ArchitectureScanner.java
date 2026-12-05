@@ -7,11 +7,16 @@ import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
 import dev.codecheckkit.gate.core.Status;
+import dev.codecheckkit.gate.scanners.ProjectFiles;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -45,6 +50,7 @@ public class ArchitectureScanner implements Scanner {
         Set<RuleId> evaluated = EnumSet.noneOf(RuleId.class);
         Set<String> violations = new LinkedHashSet<>();
         List<String> problems = new ArrayList<>();
+        Set<Path> covered = new LinkedHashSet<>();
         List<JsonNode> lines;
         try {
             lines = TestRun.evidence(context, "padroes");
@@ -57,6 +63,7 @@ public class ArchitectureScanner implements Scanner {
             if (rule == null) {
                 return CheckResult.notRun(ID, "Evidência com regra desconhecida: '" + id + "'.");
             }
+            line.path("modulos").forEach(module -> covered.add(real(Path.of(module.asText()))));
             if (line.path("congelado").asBoolean(false) && !context.config().freeze()) {
                 problems.add(id + " foi avaliada com congelamento que a configuração da raiz não liga");
             }
@@ -88,10 +95,38 @@ public class ArchitectureScanner implements Scanner {
             problems.add("sem resultado: " + String.join(", ", missing)
                     + ". O projeto precisa de uma classe que estenda CodeCheckArchitectureTest");
         }
+        List<String> unread = modules(context).entrySet().stream()
+                .filter(module -> !covered.contains(module.getKey())).map(Map.Entry::getValue).toList();
+        if (missing.isEmpty() && !unread.isEmpty()) {
+            problems.add("módulos com código que nenhuma regra analisou: " + String.join(", ", unread)
+                    + ". Cada um precisa ser alcançado por uma classe de arquitetura");
+        }
         if (!problems.isEmpty()) {
             return CheckResult.notRun(ID, String.join("; ", problems) + ".");
         }
         return new CheckResult(ID, Status.PASSED, false, 0, List.of(), notes(context));
+    }
+
+    /** Pastas com código Java principal, com o nome relativo de cada uma. */
+    private static Map<Path, String> modules(ScanContext context) throws IOException {
+        Map<Path, String> modules = new LinkedHashMap<>();
+        for (Path file : ProjectFiles.list(context)) {
+            String path = file.toString().replace(File.separatorChar, '/');
+            int source = ("/" + path).indexOf("/src/main/java/");
+            if (source >= 0 && path.endsWith(".java") && !path.endsWith("-info.java")) {
+                String name = source == 0 ? "" : path.substring(0, source - 1);
+                modules.put(real(context.projectDir().resolve(name)), name.isEmpty() ? "(raiz)" : name);
+            }
+        }
+        return modules;
+    }
+
+    private static Path real(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException e) {
+            return path.toAbsolutePath().normalize();
+        }
     }
 
     private static String notes(ScanContext context) {

@@ -29,6 +29,7 @@ class TestStageTest {
     private boolean timeout;
     private final List<String> patterns = new ArrayList<>();
     private final List<String> queries = new ArrayList<>();
+    private String executed = "{\"executados\":3,\"falharam\":0}";
     private final FakeRunner runner = new FakeRunner(this::behave);
 
     @BeforeEach
@@ -38,6 +39,9 @@ class TestStageTest {
 
     private ProcessOutcome behave(List<String> command) throws IOException {
         Path out = project.resolve(".codecheck/out");
+        if (executed != null) {
+            Files.writeString(out.resolve("testes-a.jsonl"), executed + "\n");
+        }
         if (!patterns.isEmpty()) {
             Files.writeString(out.resolve("padroes-a.jsonl"), String.join("\n", patterns) + "\n");
         }
@@ -47,8 +51,10 @@ class TestStageTest {
         return new ProcessOutcome(exitCode, timeout, "saida-do-build", "");
     }
 
-    private static String rule(String id, String status) {
-        return "{\"regra\":\"" + id + "\",\"situacao\":\"" + status + "\",\"congelado\":false,\"violacoes\":"
+    private String analyzed = "";
+
+    private String rule(String id, String status) {
+        return "{\"regra\":\"" + id + "\",\"situacao\":\"" + status + "\",\"modulos\":[" + analyzed + "],\"congelado\":false,\"violacoes\":"
                 + (status.equals("falhou") ? "[\"ex.A.b faz algo\"]" : "[]") + "}";
     }
 
@@ -115,6 +121,7 @@ class TestStageTest {
     @Test
     void falhaSemEvidenciaOuTempoEsgotadoNaoRodou() throws IOException {
         exitCode = 1;
+        executed = null;
         assertThat(scan().tests().status()).isEqualTo(Status.NOT_RUN);
         timeout = true;
         allRulesPass();
@@ -210,8 +217,17 @@ class TestStageTest {
 
     @Test
     void limiteDoTesteTemPrecedencia() throws IOException {
-        queries.add(request(8, 6, "20", "6"));
-        assertThat(scan().queries().status()).isEqualTo(Status.PASSED);
+        write(project, ".codecheck/config.json", "{\"consultas\":{\"maxTotal\":7}}");
+        queries.add(request(8, 1, "20", "null"));
+        CheckResult loosened = scan().queries();
+        assertThat(loosened.status()).isEqualTo(Status.PASSED);
+        assertThat(loosened.detail()).contains("GET /pedidos", "20", "7");
+        queries.clear();
+        queries.add(request(8, 6, "20", "1000"));
+        assertThat(scan().queries().status()).isEqualTo(Status.FOUND);
+        queries.clear();
+        queries.add(request(8, 3, "20", "2"));
+        assertThat(scan().queries().status()).isEqualTo(Status.FOUND);
         queries.clear();
         queries.add(request(3, 1, "2", "null"));
         assertThat(scan().queries().status()).isEqualTo(Status.FOUND);
@@ -221,5 +237,50 @@ class TestStageTest {
     void linhaDeConsultaIncompletaNaoRodou() throws IOException {
         queries.add("{\"requisicao\":\"GET /x\"}");
         assertThat(scan().queries().status()).isEqualTo(Status.NOT_RUN);
+    }
+
+    @Test
+    void saidaZeroSemTesteExecutadoNaoAprova() throws IOException {
+        executed = null;
+        assertThat(scan().tests().status()).isEqualTo(Status.NOT_RUN);
+        executed = "{\"executados\":0,\"falharam\":0}";
+        assertThat(scan().tests().status()).isEqualTo(Status.NOT_RUN);
+    }
+
+    @Test
+    void falhaIgnoradaPeloBuildAindaBarra() throws IOException {
+        executed = "{\"executados\":3,\"falharam\":1}";
+        CheckResult result = scan().tests();
+        assertThat(result.status()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isTrue();
+    }
+
+    // 4. Todo módulo com código principal precisa ter sido analisado.
+    @Test
+    void moduloSemAnaliseNaoRodou() throws IOException {
+        write(project, "app/src/main/java/A.java", "class A {}");
+        write(project, "outro/src/main/java/B.java", "class B {}");
+        analyzed = "\"" + slashes(project.resolve("app")) + "\"";
+        allRulesPass();
+        CheckResult result = scan().patterns();
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.detail()).contains("outro").doesNotContain("app,");
+        patterns.clear();
+        analyzed += ",\"" + slashes(project.resolve("outro")) + "\"";
+        allRulesPass();
+        assertThat(scan().patterns().status()).isEqualTo(Status.PASSED);
+    }
+
+    private static String slashes(Path path) {
+        return path.toString().replace('\\', '/');
+    }
+
+    // 6. Requisições sem nenhuma consulta não provam nada.
+    @Test
+    void nenhumaConsultaVistaNaoRodou() throws IOException {
+        queries.add(request(0, 0, "null", "null"));
+        CheckResult result = scan().queries();
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.detail()).contains("nenhuma consulta");
     }
 }

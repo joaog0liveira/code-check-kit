@@ -67,7 +67,8 @@ public class RequestQueryFilter implements Filter, Ordered {
 
     private void check(HttpServletRequest request, QueryRecorder.Stats stats) {
         MaxQueriesExtension.Limits limits = MaxQueriesExtension.current();
-        int repeated = limits.repeated() != null ? limits.repeated() : config.maxRepeated();
+        // A repetição só pode ser apertada por um teste: afrouxar desligaria a detecção de N+1.
+        int repeated = limits.repeated() != null ? Math.min(limits.repeated(), config.maxRepeated()) : config.maxRepeated();
         Integer total = limits.total() != null ? limits.total() : config.maxTotal();
         if (stats.maxRepeated() > repeated) {
             throw new AssertionError("N+1 em " + name(request) + ": a mesma consulta rodou " + stats.maxRepeated()

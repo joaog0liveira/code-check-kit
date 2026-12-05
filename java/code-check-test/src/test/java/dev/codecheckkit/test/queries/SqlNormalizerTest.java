@@ -27,4 +27,30 @@ class SqlNormalizerTest {
                 .isEqualTo(SqlNormalizer.normalize("select 1 from t where id IN ( ? )"))
                 .isEqualTo("select ? from t where id in (?)");
     }
+
+    @Test
+    void formasMenosComunsDeLiteralNaoVazam() {
+        for (String sql : new String[] {
+            "select * from t where a = 'O\\'Brien-SEGREDO1' and b = 'ok'",
+            "select * from t where a = E'x\\'SEGREDO2'",
+            "select $marca$SEGREDO3$marca$ from t",
+            "select * from t where a = \"SEGREDO4\"",
+            "select * from t where a = 0xDEADBEEF and b = 1e10 and c = 2.5E3 and d = 12_000",
+            "select * from t where a = 'SEGREDO5 sem fim"}) {
+            assertThat(SqlNormalizer.normalize(sql)).as(sql)
+                    .doesNotContain("segredo", "deadbeef", "1e10", "e3", "000");
+        }
+    }
+
+    @Test
+    void identificadoresEntreAspasContinuamDistinguindoConsultas() {
+        assertThat(SqlNormalizer.normalize("select \"u\".id from \"usuario\" \"u\""))
+                .contains("\"usuario\"").isNotEqualTo(SqlNormalizer.normalize("select \"u\".id from \"pedido\" \"u\""));
+    }
+
+    @Test
+    void barraInvertidaEmTextoPadraoNaoEsconderOResto() {
+        assertThat(SqlNormalizer.normalize("select * from t where a = 'c:\\' and b = 'SEGREDO6'"))
+                .doesNotContain("segredo");
+    }
 }

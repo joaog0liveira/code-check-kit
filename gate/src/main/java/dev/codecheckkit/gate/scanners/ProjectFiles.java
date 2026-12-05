@@ -13,13 +13,13 @@ import java.util.List;
 import java.util.Set;
 
 /** Arquivos do projeto: os que o Git acompanha ou, sem Git, todos menos pastas geradas. */
-final class ProjectFiles {
+public final class ProjectFiles {
 
     private static final Set<String> GENERATED = Set.of(".git", ".codecheck", "target", "build", "node_modules");
 
     private ProjectFiles() {}
 
-    static List<Path> list(ScanContext context) throws IOException {
+    public static List<Path> list(ScanContext context) throws IOException {
         Path root = context.projectDir();
         GitRepo repo = new GitRepo(root, context.runner());
         if (repo.isRepository()) {
