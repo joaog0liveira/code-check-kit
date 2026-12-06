@@ -183,4 +183,64 @@ class GateTest {
         }
         assertThat(called).isEmpty();
     }
+
+    private static final java.time.Clock TODAY =
+            java.time.Clock.fixed(java.time.Instant.parse("2026-12-06T12:00:00Z"), java.time.ZoneOffset.UTC);
+
+    private Scanner withFinding(String id) {
+        return scanner(id, true, context -> CheckResult.found(id, true, 0, List.of("CVE-1 pom.xml:3"),
+                List.of(new dev.codecheckkit.gate.core.Finding("CVE-1", "pom.xml", 3, true, "CVE-1 pom.xml:3"))));
+    }
+
+    private void waiver(String check, String until) throws IOException {
+        write(project, ".codecheck/excecoes.json", "{\"excecoes\":[{\"verificacao\":\"" + check
+                + "\",\"regra\":\"CVE-1\",\"arquivo\":\"pom.xml\",\"responsavel\":\"maria\",\"motivo\":\"não usada\","
+                + "\"mitigacao\":\"remover\",\"validade\":\"" + until + "\"}]}");
+    }
+
+    @Test
+    void excecaoValidaLiberaOAchadoEFicaNoResumo() throws IOException {
+        waiver("trivy", "2027-03-01");
+        GateDecision decision = new Gate(List.of(withFinding("trivy")), runner, TODAY).check(project, Mode.QUICK);
+        assertThat(decision.exitCode()).isEqualTo(GateDecision.OK);
+        assertThat(summary()).contains("## trivy: passou", "Exceção aplicada: trivy CVE-1 pom.xml", "maria", "2027-03-01");
+    }
+
+    @Test
+    void excecaoVencidaBarraEDizOResponsavel() throws IOException {
+        waiver("trivy", "2026-12-05");
+        GateDecision decision = new Gate(List.of(withFinding("trivy")), runner, TODAY).check(project, Mode.QUICK);
+        assertThat(decision.exitCode()).isEqualTo(GateDecision.BLOCKED_BY_FINDING);
+        assertThat(summary()).contains("exceção vencida em 2026-12-05 (maria)");
+    }
+
+    @Test
+    void excecaoDeOutraVerificacaoNaoLibera() throws IOException {
+        waiver("semgrep", "2027-03-01");
+        GateDecision decision = new Gate(List.of(withFinding("trivy")), runner, TODAY).check(project, Mode.QUICK);
+        assertThat(decision.exitCode()).isEqualTo(GateDecision.BLOCKED_BY_FINDING);
+    }
+
+    @Test
+    void excecaoSemAchadoApareceNoResumo() throws IOException {
+        waiver("trivy", "2027-03-01");
+        new Gate(List.of(passing("trivy", true)), runner, TODAY).check(project, Mode.QUICK);
+        assertThat(summary()).contains("Exceção sem achado correspondente, pode ser removida: trivy CVE-1 pom.xml");
+    }
+
+    @Test
+    void excecaoParaTestesOuArquivoRuimEErroDeConfiguracao() throws IOException {
+        waiver("testes", "2027-03-01");
+        assertThatThrownBy(() -> new Gate(List.of(passing("a", true)), runner, TODAY).check(project, Mode.QUICK))
+                .isInstanceOf(ConfigException.class).hasMessageContaining("excecoes.json");
+        assertThat(called).isEmpty();
+    }
+
+    @Test
+    void naoRodouNaoRecebeExcecao() throws IOException {
+        waiver("trivy", "2027-03-01");
+        Scanner broken = scanner("trivy", true, context -> CheckResult.notRun("trivy", "Tempo esgotado."));
+        GateDecision decision = new Gate(List.of(broken), runner, TODAY).check(project, Mode.QUICK);
+        assertThat(decision.exitCode()).isEqualTo(GateDecision.BLOCKED_NOT_RUN);
+    }
 }

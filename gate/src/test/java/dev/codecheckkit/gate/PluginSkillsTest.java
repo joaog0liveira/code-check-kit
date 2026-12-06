@@ -3,6 +3,7 @@ package dev.codecheckkit.gate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.codecheckkit.gate.config.Config;
+import dev.codecheckkit.gate.exceptions.Waivers;
 import dev.codecheckkit.gate.memory.MemoryBook;
 import dev.codecheckkit.gate.rules.RuleBook;
 import java.io.IOException;
@@ -95,6 +96,8 @@ class PluginSkillsTest {
         assertThat(RuleBook.read(project).orElseThrow()).isEmpty();
         Files.copy(ROOT.resolve("templates/memoria.md"), project.resolve(".codecheck/memoria.md"));
         assertThat(MemoryBook.read(project).orElseThrow()).isEmpty();
+        Files.copy(ROOT.resolve("templates/excecoes.json"), project.resolve(".codecheck/excecoes.json"));
+        assertThat(Waivers.load(project, java.time.LocalDate.now()).all()).isEmpty();
         assertThat(Files.readString(ROOT.resolve("templates/ArquiteturaTest.java")))
                 .contains("extends CodeCheckArchitectureTest", "@PACOTE@");
     }

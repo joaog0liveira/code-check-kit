@@ -4,6 +4,7 @@ import dev.codecheckkit.gate.config.Config;
 import dev.codecheckkit.gate.config.ConfigException;
 import dev.codecheckkit.gate.config.Images;
 import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.exceptions.Waivers;
 import dev.codecheckkit.gate.core.GateDecision;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
@@ -20,6 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,10 +32,16 @@ public class Gate {
 
     private final List<Scanner> scanners;
     private final CommandRunner runner;
+    private final Clock clock;
 
     public Gate(List<Scanner> scanners, CommandRunner runner) {
+        this(scanners, runner, Clock.systemDefaultZone());
+    }
+
+    public Gate(List<Scanner> scanners, CommandRunner runner, Clock clock) {
         this.scanners = scanners;
         this.runner = runner;
+        this.clock = clock;
     }
 
     public GateDecision check(Path projectDir, Mode mode) throws IOException {
@@ -40,11 +49,13 @@ public class Gate {
         Path codecheck = project.resolve(".codecheck");
         requirePlainFolder(codecheck);
         requirePlainFolder(codecheck.resolve("out"));
+        LocalDate today = LocalDate.now(clock);
         Config config = Config.load(project);
+        Waivers waivers = Waivers.load(project, today);
         if (mode == Mode.FULL && !config.notApplicable().containsKey("regras")) {
             RuleBook.read(project); // Arquivo de regras malformado é erro de configuração, antes de qualquer análise.
         }
-        List<String> notes = MemoryBook.read(project).map(Gate::pending).orElse(List.of());
+        List<String> notes = new ArrayList<>(MemoryBook.read(project).map(Gate::pending).orElse(List.of()));
         Images images = Images.load();
         Path out = project.resolve(".codecheck").resolve("out");
         Directories.delete(out);
@@ -62,7 +73,9 @@ public class Gate {
                 results.add(exemption != null ? CheckResult.notApplicable(scanner.id(), exemption) : run(scanner, context));
             }
         }
-        GateDecision decision = GateDecision.of(results);
+        Waivers.Applied applied = waivers.apply(results, today);
+        notes.addAll(applied.notes());
+        GateDecision decision = GateDecision.of(applied.results());
         Files.writeString(out.resolve("summary.md"),
                 SummaryWriter.render(decision, mode, commit(project), ZonedDateTime.now(), images, notes),
                 StandardCharsets.UTF_8);
