@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import dev.codecheckkit.annotations.RuleId;
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
@@ -15,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Configuração do projeto analisado, em {@code .codecheck/config.json}. */
-public record Config(Map<String, String> notApplicable, List<String> testCommand, Map<RuleId, String> disabledRules,
+public record Config(Map<String, String> notApplicable, List<Suite> suites, Map<RuleId, String> disabledRules,
         boolean freeze, int maxRepeated, Integer maxTotal) {
 
     private static final Set<String> CHECKS = Set.of("gitleaks", "semgrep", "trivy", "testes", "padroes", "consultas",
@@ -59,19 +60,73 @@ public record Config(Map<String, String> notApplicable, List<String> testCommand
         Patterns patterns = model.padroes() == null ? new Patterns(null, false) : model.padroes();
         Queries queries = model.consultas() == null ? new Queries(null, null) : model.consultas();
         Integer maxRepeated = positive(queries.maxRepetidas(), "maxRepetidas");
-        return new Config(Map.copyOf(notApplicable), command(model.testes()), disabled(patterns), patterns.congelar(),
+        return new Config(Map.copyOf(notApplicable), suites(model.testes()), disabled(patterns), patterns.congelar(),
                 maxRepeated == null ? DEFAULT_MAX_REPEATED : maxRepeated, positive(queries.maxTotal(), "maxTotal"));
     }
 
-    private static List<String> command(Tests tests) {
+    private static List<Suite> suites(Tests tests) {
         if (tests == null) {
             return List.of();
         }
-        if (tests.comando() == null || tests.comando().isEmpty()
-                || tests.comando().stream().anyMatch(part -> part == null || part.isBlank())) {
-            throw new ConfigException("config.json: 'testes.comando' precisa ser uma lista sem itens vazios.");
+        if (tests.suites() == null) {
+            return List.of(suite("projeto", "", tests.comando(), tests.relatorios(), "testes"));
         }
-        return List.copyOf(tests.comando());
+        if (tests.comando() != null || tests.relatorios() != null || tests.suites().isEmpty()) {
+            throw new ConfigException("config.json: use 'testes.comando' ou uma lista 'testes.suites' com itens.");
+        }
+        Map<String, Suite> suites = new LinkedHashMap<>();
+        for (SuiteModel item : tests.suites()) {
+            if (item == null || item.nome() == null || item.nome().isBlank()) {
+                throw new ConfigException("config.json: cada suíte precisa de 'nome'.");
+            }
+            String name = item.nome().strip();
+            Suite suite = suite(name, item.pasta() == null ? "" : inside(item.pasta(), "pasta"), item.comando(),
+                    item.relatorios(), "testes.suites '" + name + "'");
+            if (suites.put(name, suite) != null) {
+                throw new ConfigException("config.json: suíte repetida '" + name + "'.");
+            }
+        }
+        return List.copyOf(suites.values());
+    }
+
+    private static Suite suite(String name, String folder, List<String> command, List<String> reports, String where) {
+        if (command == null || command.isEmpty() || command.stream().anyMatch(part -> part == null || part.isBlank())) {
+            throw new ConfigException("config.json: '" + where + ".comando' precisa ser uma lista sem itens vazios.");
+        }
+        if (reports == null) {
+            return new Suite(name, folder, List.copyOf(command), List.of());
+        }
+        if (reports.isEmpty()) {
+            throw new ConfigException("config.json: '" + where + ".relatorios' não pode ser uma lista vazia.");
+        }
+        return new Suite(name, folder, List.copyOf(command),
+                reports.stream().map(pattern -> glob(pattern, where)).toList());
+    }
+
+    private static String glob(String pattern, String where) {
+        String relative = inside(pattern, where + ".relatorios");
+        if (relative.isEmpty()) {
+            throw new ConfigException("config.json: '" + where + ".relatorios' tem um item vazio.");
+        }
+        try {
+            FileSystems.getDefault().getPathMatcher("glob:" + relative);
+        } catch (IllegalArgumentException e) {
+            throw new ConfigException("config.json: padrão inválido '" + pattern + "'.", e);
+        }
+        return relative;
+    }
+
+    /** Caminho relativo que não sai do projeto. */
+    private static String inside(String path, String where) {
+        if (path == null) {
+            throw new ConfigException("config.json: '" + where + "' tem um item vazio.");
+        }
+        String relative = path.strip().replace('\\', '/');
+        if (relative.startsWith("/") || relative.contains(":") || List.of(relative.split("/")).contains("..")) {
+            throw new ConfigException("config.json: '" + where + "' precisa ser relativo e ficar dentro do projeto: "
+                    + path);
+        }
+        return relative;
     }
 
     private static Map<RuleId, String> disabled(Patterns patterns) {
@@ -99,7 +154,9 @@ public record Config(Map<String, String> notApplicable, List<String> testCommand
 
     private record FileModel(List<Exemption> naoSeAplica, Tests testes, Patterns padroes, Queries consultas) {}
 
-    private record Tests(List<String> comando) {}
+    private record Tests(List<String> comando, List<String> relatorios, List<SuiteModel> suites) {}
+
+    private record SuiteModel(String nome, String pasta, List<String> comando, List<String> relatorios) {}
 
     private record Patterns(List<Disabled> desligadas, boolean congelar) {}
 

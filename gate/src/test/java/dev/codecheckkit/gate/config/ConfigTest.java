@@ -8,6 +8,7 @@ import dev.codecheckkit.gate.core.Mode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -73,14 +74,14 @@ class ConfigTest {
                   "consultas": { "maxRepetidas": 3, "maxTotal": 30 },
                   "naoSeAplica": [ { "verificacao": "consultas", "motivo": "sem banco" } ] }
                 """);
-        assertThat(config.testCommand()).containsExactly("mvnw", "verify");
+        assertThat(config.suites()).containsExactly(new Suite("projeto", "", List.of("mvnw", "verify"), List.of()));
         assertThat(config.disabledRules()).containsEntry(RuleId.FIELD_INJECTION, "legado");
         assertThat(config.freeze()).isTrue();
         assertThat(config.maxRepeated()).isEqualTo(3);
         assertThat(config.maxTotal()).isEqualTo(30);
         assertThat(config.notApplicable()).containsKey("consultas");
         Config defaults = loadWith("{}");
-        assertThat(defaults.testCommand()).isEmpty();
+        assertThat(defaults.suites()).isEmpty();
         assertThat(defaults.maxRepeated()).isEqualTo(5);
         assertThat(defaults.maxTotal()).isNull();
     }

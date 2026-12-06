@@ -17,6 +17,7 @@ public class FakeRunner implements CommandRunner {
 
     public final List<List<String>> commands = new ArrayList<>();
     public final List<Map<String, String>> environments = new ArrayList<>();
+    public final List<Path> directories = new ArrayList<>();
     private final Behavior behavior;
 
     public FakeRunner(Behavior behavior) {
@@ -28,6 +29,7 @@ public class FakeRunner implements CommandRunner {
             Map<String, String> environment) throws IOException {
         commands.add(command);
         environments.add(environment);
+        directories.add(workingDir);
         return behavior.apply(command);
     }
 
