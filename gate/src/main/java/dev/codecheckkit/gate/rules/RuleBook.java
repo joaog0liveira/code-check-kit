@@ -28,6 +28,14 @@ public final class RuleBook {
     private static final Pattern LOOKS_LIKE_RULE = Pattern.compile("\\s*#{1,6}\\s*R-\\d+.*");
     private static final Pattern ITEM = Pattern.compile("\\s*- *(\\p{L}+) *:(.*)");
     private static final Pattern TEST = Pattern.compile("[\\p{L}\\p{N}_.$]+#[\\p{L}\\p{N}_$]+");
+    // Escritas que um leitor vê como título ou item, mas que não estão no formato: nunca podem ser ignoradas.
+    private static final Pattern DECORATION =
+            Pattern.compile("^(?:[\\s\\p{Z}\\u200B\\u200C\\u200D\\uFEFF>*_+#＃-]|\\d+[.)])+");
+    private static final Pattern RULE_START = Pattern.compile("(?i)R-\\d+.*");
+    private static final Pattern RULE_TITLE = Pattern.compile("(?i)R-\\d+[\\s\\p{Z}]*[—–:-].*");
+    private static final Pattern UNDERLINE = Pattern.compile("\\s*(-{3,}|=+)\\s*");
+    private static final Pattern DISGUISED_ITEM = Pattern.compile(
+            "^[\\s\\p{Z}\\u200B\\uFEFF>]*((?:[-*+•]|\\d+[.)])[\\s\\p{Z}\\u200B]*)?([*_\u0060]*)(\\p{L}+)[*_\u0060]*[\\s\\p{Z}]*:.*");
     private static final Set<String> KEYS = Set.of("situacao", "origem", "evidencia", "teste");
     private static final Set<String> ORIGINS = Set.of("codigo", "documentacao", "pessoa");
 
@@ -54,7 +62,8 @@ public final class RuleBook {
         List<BusinessRule> rules = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();
         Draft current = null;
-        for (String line : lines) {
+        for (int index = 0; index < lines.size(); index++) {
+            String line = lines.get(index);
             Matcher heading = HEADING.matcher(line.stripTrailing());
             if (heading.matches()) {
                 if (current != null) {
@@ -64,7 +73,8 @@ public final class RuleBook {
                     throw new ConfigException("regras.md: identificador repetido " + heading.group(1) + ".");
                 }
                 current = new Draft(heading.group(1), heading.group(2).strip());
-            } else if (LOOKS_LIKE_RULE.matcher(line).matches() || line.startsWith("## ")) {
+            } else if (LOOKS_LIKE_RULE.matcher(line).matches() || line.startsWith("## ")
+                    || disguisedHeading(line, index + 1 < lines.size() ? lines.get(index + 1) : "")) {
                 throw new ConfigException("regras.md: título fora do formato '## R-001 — descrição': " + line.strip());
             } else if (current != null) {
                 current.read(line);
@@ -74,6 +84,23 @@ public final class RuleBook {
             rules.add(current.build());
         }
         return List.copyOf(rules);
+    }
+
+    private static boolean disguisedHeading(String line, String next) {
+        String bare = DECORATION.matcher(line).replaceFirst("");
+        return RULE_START.matcher(bare).matches() && (bare.length() < line.length()
+                || RULE_TITLE.matcher(bare).matches() || UNDERLINE.matcher(next).matches());
+    }
+
+    /** Um item de regra escrito de um jeito que a leitura estrita não pega. */
+    private static boolean disguisedItem(String line) {
+        Matcher item = DISGUISED_ITEM.matcher(line);
+        if (!item.matches()) {
+            return false;
+        }
+        String key = plain(item.group(3));
+        boolean decorated = item.group(1) != null || !item.group(2).isEmpty();
+        return key.equals("teste") || key.equals("situacao") || decorated && KEYS.contains(key);
     }
 
     private static String plain(String text) {
@@ -98,8 +125,9 @@ public final class RuleBook {
             boolean matches = item.matches();
             String key = matches ? plain(item.group(1)) : "";
             if (explaining) {
-                if (KEYS.contains(key)) {
-                    throw error("o item '" + key + "' precisa ficar junto dos outros, logo abaixo do título");
+                if (KEYS.contains(key) || disguisedItem(line)) {
+                    throw error("o item '" + line.strip() + "' precisa ficar junto dos outros, logo abaixo do título, "
+                            + "no formato '- chave: valor'");
                 }
             } else if (matches) {
                 if (!KEYS.contains(key)) {
@@ -108,7 +136,13 @@ public final class RuleBook {
                 if (items.put(key, item.group(2).strip()) != null) {
                     throw error("item repetido '" + key + "'");
                 }
-            } else if (!line.isBlank() || !items.isEmpty()) {
+            } else if (line.isBlank()) {
+                explaining = !items.isEmpty();
+            } else if (disguisedItem(line)) {
+                throw error("item fora do formato '- chave: valor': " + line.strip());
+            } else if (!items.isEmpty()) {
+                throw error("deixe uma linha em branco antes da explicação: " + line.strip());
+            } else {
                 explaining = true;
             }
         }

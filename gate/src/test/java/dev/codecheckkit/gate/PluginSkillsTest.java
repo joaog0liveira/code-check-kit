@@ -60,4 +60,14 @@ class PluginSkillsTest {
         assertThat(Files.readString(ROOT.resolve("templates/ArquiteturaTest.java")))
                 .contains("extends CodeCheckArchitectureTest", "@PACOTE@");
     }
+
+    @Test
+    void aSkillDeRegrasNaoDesligaRegraSemAceite() throws IOException {
+        assertThat(skill("regras")).contains("nem a volte para `rascunho`", "Peça autorização antes de alterar o código");
+    }
+
+    @Test
+    void oComandoDeCompilacaoFuncionaNoShellDoClaude() throws IOException {
+        assertThat(skill("configurar")).contains("Git Bash", "PowerShell");
+    }
 }

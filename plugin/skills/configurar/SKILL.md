@@ -19,8 +19,8 @@ O kit está em `${CLAUDE_PLUGIN_ROOT}`. Guias completos: `${CLAUDE_PLUGIN_ROOT}/
 
 1. **Requisitos.** Confira `java -version` (21 ou mais novo), `git --version` e `docker info`. Se faltar algo, diga o que e pare; não instale por conta própria.
 2. **O programa.** Se `${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar` não existir, compile. Isso baixa o Maven e as bibliotecas do Maven Central: peça autorização antes.
-   - Windows: `& "${CLAUDE_PLUGIN_ROOT}/mvnw.cmd" -f "${CLAUDE_PLUGIN_ROOT}/pom.xml" -B -ntp install -DskipTests`
-   - Linux e macOS: `sh "${CLAUDE_PLUGIN_ROOT}/mvnw" -f "${CLAUDE_PLUGIN_ROOT}/pom.xml" -B -ntp install -DskipTests`
+   - Se o seu shell for PowerShell: `& "${CLAUDE_PLUGIN_ROOT}/mvnw.cmd" -f "${CLAUDE_PLUGIN_ROOT}/pom.xml" -B -ntp install -DskipTests`
+   - Em shell POSIX (Git Bash no Windows, Linux e macOS): `sh "${CLAUDE_PLUGIN_ROOT}/mvnw" -f "${CLAUDE_PLUGIN_ROOT}/pom.xml" -B -ntp install -DskipTests`
    O `install` também coloca as bibliotecas do kit no repositório Maven local, de onde o projeto vai usá-las.
 3. **Configuração.** Crie `.codecheck/config.json` e `.codecheck/regras.md` a partir de `${CLAUDE_PLUGIN_ROOT}/templates/`. Não sobrescreva arquivos que já existam.
 4. **Dependências**, só em projeto Java com JUnit 5: `dev.codecheckkit:code-check-annotations` no escopo principal e `dev.codecheckkit:code-check-test` no escopo de teste, versão `0.1.0-SNAPSHOT`.

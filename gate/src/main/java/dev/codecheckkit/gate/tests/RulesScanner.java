@@ -99,7 +99,8 @@ public class RulesScanner implements Scanner {
     private static boolean matches(String wanted, String actual) {
         int mark = actual.indexOf('#');
         int wantedMark = wanted.indexOf('#');
-        if (mark < 0 || !actual.substring(mark).equals(wanted.substring(wantedMark))) {
+        // "Classe#*" é uma falha da classe inteira: vale para qualquer método dela.
+        if (mark < 0 || !actual.endsWith("#*") && !actual.substring(mark).equals(wanted.substring(wantedMark))) {
             return false;
         }
         String type = actual.substring(0, mark).replace('$', '.');

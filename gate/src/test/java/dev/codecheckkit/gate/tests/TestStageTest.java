@@ -371,4 +371,14 @@ class TestStageTest {
         timeout = true;
         assertThat(rulesResult().status()).isEqualTo(Status.NOT_RUN);
     }
+
+    @Test
+    void falhaDaClasseDoTesteDerrubaARegra() throws IOException {
+        rules(CONFIRMED);
+        ran("ex.PrecoTest#ignora", "passou");
+        ran("ex.PrecoTest#*", "falhou");
+        CheckResult result = rulesResult();
+        assertThat(result.blocking()).isTrue();
+        assertThat(result.evidence()).containsExactly("R-001 (Preço no servidor): PrecoTest#ignora falhou");
+    }
 }

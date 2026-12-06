@@ -48,11 +48,6 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 
 - Projeto sem testes Java precisa declarar `testes`, `padroes`, `consultas` e `regras` em `naoSeAplica`.
 - Sem `.codecheck/regras.md`, a verificação `regras` não roda: escreva as regras ou declare que não se aplica.
-
-## Regras de negócio
-
-Ficam em `.codecheck/regras.md` (modelo em `templates/regras.md`). Regra `confirmada` com `teste: Classe#metodo`
-barra se o teste falhar, sumir ou for pulado; confirmada sem teste só avisa; `rascunho` não tem efeito.
 - Não há exceções registradas para os scanners: comentários e arquivos de ignorar não valem, e um falso positivo
   continua barrando. As regras Java podem ser desligadas ou congeladas.
 - Dependências Maven `provided`, `system` e `optional` não são analisadas pelo Trivy; aparecem como aviso.
@@ -61,6 +56,11 @@ barra se o teste falhar, sumir ou for pulado; confirmada sem teste só avisa; `r
   resultado é `não rodou`: baixe as dependências antes com `mvn dependency:resolve`.
 - Gradle exige `gradle.lockfile` ao lado de cada `build.gradle`.
 - Ausência de alertas não garante que o projeto é seguro.
+
+## Regras de negócio
+
+Ficam em `.codecheck/regras.md` (modelo em `templates/regras.md`). Regra `confirmada` com `teste: Classe#metodo`
+barra se o teste falhar, sumir ou for pulado; confirmada sem teste só avisa; `rascunho` não tem efeito.
 
 ## O kit analisado por ele mesmo
 

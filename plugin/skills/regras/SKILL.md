@@ -11,7 +11,7 @@ description: Rascunha e mantém as regras de negócio de um projeto em .codechec
 - Nunca reproduza segredos.
 - Ausência de alertas não significa que o projeto é seguro.
 - Nunca mude uma regra para `confirmada` sem a resposta explícita da pessoa nesta conversa, regra por regra ou para uma lista que ela acabou de ver.
-- Nunca altere o texto de uma regra confirmada, remova-a ou troque o teste dela sem mostrar a mudança e receber o aceite.
+- Nunca altere o texto de uma regra confirmada, nem a remova, nem a volte para `rascunho`, nem troque o teste dela sem mostrar a mudança e receber o aceite.
 
 ## Formato
 
@@ -34,5 +34,5 @@ Explicação livre, depois de uma linha em branco.
 3. Quando o código parecer contradizer a documentação, o nome das coisas ou o bom senso, **não** transforme o comportamento atual em regra: mostre a contradição e pergunte qual é a intenção.
 4. Grave as propostas como `rascunho` e apresente poucas de cada vez (até cinco), das que causariam mais dano se quebrassem.
 5. Aceite regras ditadas pela pessoa (`origem: pessoa`). Se o código não as cumpre, diga.
-6. Para cada regra confirmada, ofereça escrever o teste que a prova e cite-o em `teste`. O teste precisa falhar se a regra for quebrada: mostre isso.
+6. Para cada regra confirmada, ofereça escrever o teste que a prova e cite-o em `teste`. O teste precisa falhar se a regra for quebrada: mostre isso. Peça autorização antes de alterar o código de produção para demonstrar a falha, e desfaça em seguida.
 7. Lembre o efeito: confirmada com teste que falha, some ou é pulado **barra** a entrega; confirmada sem teste só avisa; rascunho não tem efeito.

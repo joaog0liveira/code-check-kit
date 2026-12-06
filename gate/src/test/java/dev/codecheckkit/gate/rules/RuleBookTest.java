@@ -93,4 +93,38 @@ class RuleBookTest {
     void itemSeparadoDoBlocoNaoSeperdeEmSilencio() {
         assertRejected("## R-001 — x\n- situacao: confirmada\n\nexplicação\n- teste: A#b\n", "teste");
     }
+
+    private static final String FIRST = "## R-001 — a\n- situacao: confirmada\n\n";
+
+    @Test
+    void regraEscritaEmOutroFormatoNuncaSome() {
+        for (String heading : new String[] {
+            "**R-002 — b**", "> ## R-002 — b", "- ## R-002 — b", "R-002 — b\n------", "R-002 b\n===",
+            "##\u00a0R-002 — b", "##\u200bR-002 — b", "＃＃ R-002 — b", "* R-002: b", "1. R-002 — b"}) {
+            assertRejected(FIRST + heading + "\n* situacao: confirmada\n", "R-002");
+            assertRejected(heading + "\n* situacao: confirmada\n\n" + FIRST, "R-002");
+        }
+    }
+
+    @Test
+    void testeEscritoEmOutroFormatoNuncaSome() {
+        for (String line : new String[] {
+            "* teste: X#y", "+ teste: X#y", "1. teste: X#y", "-\tteste: X#y", "-\u00a0teste: X#y",
+            "- **teste**: X#y", "**Teste:** X#y", "teste: X#y"}) {
+            assertRejected("## R-001 — a\n- situacao: confirmada\n" + line + "\n", "R-001");
+            assertRejected("## R-001 — a\n- situacao: confirmada\n\nexplicação\n\n" + line + "\n", "R-001");
+        }
+    }
+
+    @Test
+    void continuacaoDeItemNaoEhDescartada() {
+        assertRejected("## R-001 — a\n- situacao: confirmada\n- teste: ATest#a\n  BTest#b\n", "R-001");
+        assertRejected("## R-001 — a\n- situacao: confirmada\n- teste: ATest#a\nBTest#b\n", "R-001");
+    }
+
+    @Test
+    void explicacaoComumContinuaLivre() throws IOException {
+        assertThat(read("## R-001 — a\n- situacao: confirmada\n\nVale junto da R-002.\nOrigem: reunião.\n- Atenção: cupom.\n"))
+                .hasSize(1);
+    }
 }
