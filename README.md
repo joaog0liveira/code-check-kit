@@ -20,6 +20,7 @@ registradas e confirmação ao mudar a política — veja [docs/ci.md](docs/ci.m
 - Memória do projeto: [docs/memoria.md](docs/memoria.md)
 - Design: [docs/superpowers/specs](docs/superpowers/specs/)
 - Plano da fase atual: [docs/superpowers/plans](docs/superpowers/plans/)
+- Gate em Rust, pausa na etapa 6: [docs/situacao-gate-em-rust.md](docs/situacao-gate-em-rust.md)
 
 Nenhuma verificação garante ausência de falhas.
 
