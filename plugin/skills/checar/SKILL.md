@@ -17,10 +17,10 @@ description: Roda o gate do Code Check Kit num projeto e explica o resultado. Us
 
 ## Passos
 
-1. Confirme que `${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar` existe. Se não, use a skill `code-check-kit:configurar`.
+1. Confirme que `${CLAUDE_PLUGIN_ROOT}/bin/codecheck` existe (no Windows, `codecheck.exe`). Se não, use a skill `code-check-kit:configurar`.
 2. Rode, na raiz do projeto:
-   - rápido (segredos e padrões no código): `java -jar "${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar" check --modo rapido`
-   - completo (antes de entregar; executa os testes do projeto): `java -jar "${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar" check`
+   - rápido (segredos e padrões no código): `"${CLAUDE_PLUGIN_ROOT}/bin/codecheck" check --modo rapido`
+   - completo (antes de entregar; executa os testes do projeto): `"${CLAUDE_PLUGIN_ROOT}/bin/codecheck" check`
    O completo pode demorar: rode em segundo plano se passar de dois minutos.
 3. Leia `.codecheck/out/summary.md` e o código de saída: `0` liberado, `1` barrado por achado, `2` barrado porque algo não rodou, `3` erro de configuração.
 4. Responda com a decisão primeiro. Depois, para cada item que barra: onde é, o que significa e a correção proposta. Detalhes ficam nos relatórios de `.codecheck/out/`; não copie valores sensíveis.

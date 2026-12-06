@@ -25,14 +25,13 @@ Nenhuma verificação garante ausência de falhas.
 
 ## Desenvolvimento
 
-Requisitos: JDK 21 ou mais novo. Os testes de integração também precisam de Docker.
+O gate é o programa em Rust, em `gate-rs/`. As bibliotecas de teste Java continuam em `java/`.
 
 ```powershell
+cargo test --manifest-path gate-rs/Cargo.toml
 .\mvnw.cmd test
 ```
 
-```powershell
-.\mvnw.cmd verify -Pit
-```
+Docker entra quando o gate roda Gitleaks, Semgrep ou Trivy.
 
 Licença: Apache 2.0.
