@@ -2,11 +2,13 @@ package dev.codecheckkit.gate.tests;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.core.Finding;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
 import dev.codecheckkit.gate.core.Status;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -49,6 +51,7 @@ public class QueryScanner implements Scanner {
                     + "requisições, com a biblioteca do kit no projeto.");
         }
         Set<String> violations = new LinkedHashSet<>();
+        List<Finding> findings = new ArrayList<>();
         Set<String> loosened = new LinkedHashSet<>();
         long seen = 0;
         for (JsonNode request : requests) {
@@ -70,11 +73,15 @@ public class QueryScanner implements Scanner {
             int total = request.path("total").asInt();
             seen += total;
             if (repeated > repeatedLimit) {
-                violations.add(name + ": mesma consulta " + repeated + " vezes (limite " + repeatedLimit + "): "
-                        + request.path("consulta").asText());
+                String text = name + ": mesma consulta " + repeated + " vezes (limite " + repeatedLimit + "): "
+                        + request.path("consulta").asText();
+                violations.add(text);
+                findings.add(new Finding("consulta-repetida", name, 0, true, text));
             }
             if (totalLimit != null && total > totalLimit) {
-                violations.add(name + ": " + total + " consultas (limite " + totalLimit + ")");
+                String text = name + ": " + total + " consultas (limite " + totalLimit + ")";
+                violations.add(text);
+                findings.add(new Finding("total-de-consultas", name, 0, true, text));
             }
         }
         if (violations.isEmpty() && seen == 0) {
@@ -82,6 +89,6 @@ public class QueryScanner implements Scanner {
                     + "não passou pelo contador, ou os testes substituem o acesso ao banco.");
         }
         return new CheckResult(ID, violations.isEmpty() ? Status.PASSED : Status.FOUND, !violations.isEmpty(), 0,
-                List.copyOf(violations), String.join("\n", loosened));
+                List.copyOf(violations), String.join("\n", loosened), List.copyOf(findings));
     }
 }

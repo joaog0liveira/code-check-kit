@@ -2,6 +2,7 @@ package dev.codecheckkit.gate.scanners;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.core.Finding;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
@@ -60,8 +61,9 @@ public class GitleaksScanner implements Scanner {
                     + String.join(", ", inner));
         }
         List<String> evidence = new ArrayList<>();
+        List<Finding> findings = new ArrayList<>();
         if (repo.hasCommits()) {
-            String failure = scan(context, context.projectDir(), "git", "gitleaks-historico.json", evidence);
+            String failure = scan(context, context.projectDir(), "git", "gitleaks-historico.json", evidence, findings);
             if (failure != null) {
                 return CheckResult.notRun(ID, "Histórico: " + failure);
             }
@@ -75,7 +77,7 @@ public class GitleaksScanner implements Scanner {
                     Files.createDirectories(target.getParent());
                     Files.copy(context.projectDir().resolve(file), target, StandardCopyOption.REPLACE_EXISTING);
                 }
-                String failure = scan(context, copy, "dir", "gitleaks-arquivos.json", evidence);
+                String failure = scan(context, copy, "dir", "gitleaks-arquivos.json", evidence, findings);
                 if (failure != null) {
                     return CheckResult.notRun(ID, "Arquivos não commitados: " + failure);
                 }
@@ -83,11 +85,12 @@ public class GitleaksScanner implements Scanner {
                 delete(copy);
             }
         }
-        return evidence.isEmpty() ? CheckResult.passed(ID, 0) : CheckResult.found(ID, true, 0, evidence);
+        return evidence.isEmpty() ? CheckResult.passed(ID, 0) : CheckResult.found(ID, true, 0, evidence, findings);
     }
 
     /** Acrescenta as evidências; devolve o motivo quando a execução não é confiável. */
-    private String scan(ScanContext context, Path source, String command, String reportName, List<String> evidence)
+    private String scan(ScanContext context, Path source, String command, String reportName, List<String> evidence,
+            List<Finding> structured)
             throws IOException {
         Path report = context.outDir().resolve(reportName);
         Files.deleteIfExists(report);
@@ -130,9 +133,12 @@ public class GitleaksScanner implements Scanner {
         }
         for (JsonNode finding : findings) {
             String commit = finding.path("Commit").asText("");
-            evidence.add(finding.path("RuleID").asText("regra") + " "
+            String line = finding.path("RuleID").asText("regra") + " "
                     + Reports.relative(finding.path("File").asText("?")) + ":" + finding.path("StartLine").asInt()
-                    + (commit.length() >= 7 ? " (commit " + commit.substring(0, 7) + ")" : ""));
+                    + (commit.length() >= 7 ? " (commit " + commit.substring(0, 7) + ")" : "");
+            evidence.add(line);
+            structured.add(new Finding(finding.path("RuleID").asText("regra"),
+                    Reports.relative(finding.path("File").asText("?")), finding.path("StartLine").asInt(), true, line));
         }
         return null;
     }

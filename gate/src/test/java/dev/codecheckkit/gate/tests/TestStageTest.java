@@ -167,6 +167,10 @@ class TestStageTest {
         assertThat(result.status()).isEqualTo(Status.FOUND);
         assertThat(result.blocking()).isTrue();
         assertThat(result.evidence()).containsExactly("injecao-por-campo: ex.A.b faz algo");
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("injecao-por-campo", "ex.A.b faz algo", 0, true,
+                "injecao-por-campo: ex.A.b faz algo"));
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("injecao-por-campo", "ex.A.b faz algo", 0, true,
+                "injecao-por-campo: ex.A.b faz algo"));
     }
 
     @Test
@@ -213,10 +217,16 @@ class TestStageTest {
         CheckResult result = scan().queries();
         assertThat(result.status()).isEqualTo(Status.FOUND);
         assertThat(result.evidence()).containsExactly("GET /pedidos: mesma consulta 6 vezes (limite 5): select ?");
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("consulta-repetida", "GET /pedidos", 0, true,
+                "GET /pedidos: mesma consulta 6 vezes (limite 5): select ?"));
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("consulta-repetida", "GET /pedidos", 0, true,
+                "GET /pedidos: mesma consulta 6 vezes (limite 5): select ?"));
         queries.clear();
         write(project, ".codecheck/config.json", "{\"consultas\":{\"maxRepetidas\":10,\"maxTotal\":7}}");
         queries.add(request(8, 6, "null", "null"));
-        assertThat(scan().queries().evidence()).containsExactly("GET /pedidos: 8 consultas (limite 7)");
+        CheckResult total = scan().queries();
+        assertThat(total.evidence()).containsExactly("GET /pedidos: 8 consultas (limite 7)");
+        assertThat(total.findings()).extracting(dev.codecheckkit.gate.core.Finding::rule).containsExactly("total-de-consultas");
     }
 
     @Test

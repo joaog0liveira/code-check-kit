@@ -3,6 +3,7 @@ package dev.codecheckkit.gate.tests;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.codecheckkit.annotations.RuleId;
 import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.core.Finding;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
@@ -49,6 +50,7 @@ public class ArchitectureScanner implements Scanner {
         }
         Set<RuleId> evaluated = EnumSet.noneOf(RuleId.class);
         Set<String> violations = new LinkedHashSet<>();
+        List<Finding> findings = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         Set<Path> covered = new LinkedHashSet<>();
         List<JsonNode> lines;
@@ -71,9 +73,13 @@ public class ArchitectureScanner implements Scanner {
                 case "passou" -> evaluated.add(rule);
                 case "falhou" -> {
                     evaluated.add(rule);
-                    line.path("violacoes").forEach(violation -> violations.add(id + ": " + violation.asText()));
+                    line.path("violacoes").forEach(violation -> {
+                        violations.add(id + ": " + violation.asText());
+                        findings.add(new Finding(id, violation.asText(), 0, true, id + ": " + violation.asText()));
+                    });
                     if (line.path("violacoes").isEmpty()) {
                         violations.add(id + ": falhou");
+                        findings.add(new Finding(id, "falhou", 0, true, id + ": falhou"));
                     }
                 }
                 case "desligada" -> {
@@ -87,7 +93,7 @@ public class ArchitectureScanner implements Scanner {
             }
         }
         if (!violations.isEmpty()) {
-            return CheckResult.found(ID, true, 0, List.copyOf(violations));
+            return CheckResult.found(ID, true, 0, List.copyOf(violations), List.copyOf(findings));
         }
         List<String> missing = EnumSet.allOf(RuleId.class).stream().filter(rule -> !evaluated.contains(rule))
                 .map(RuleId::id).toList();

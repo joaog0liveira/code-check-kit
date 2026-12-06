@@ -2,6 +2,7 @@ package dev.codecheckkit.gate.scanners;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.core.Finding;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
@@ -56,6 +57,7 @@ public class SemgrepScanner implements Scanner {
             return kit.failure();
         }
         List<String> blocking = new ArrayList<>(kit.blocking());
+        List<Finding> findings = new ArrayList<>(kit.findings());
         Set<String> warnings = new LinkedHashSet<>(kit.warnings());
         if (project.directory() != null) {
             Scan own = scan(context, project.directory(), "/projeto-rules", "semgrep-projeto.json", "projeto:", false);
@@ -69,6 +71,7 @@ public class SemgrepScanner implements Scanner {
                 warnings.add("as regras do projeto não analisaram nenhum arquivo: confira a linguagem e o padrão delas");
             }
             blocking.addAll(own.blocking());
+            findings.addAll(own.findings());
             warnings.addAll(own.warnings());
         }
         warnings.addAll(project.warnings());
@@ -78,14 +81,15 @@ public class SemgrepScanner implements Scanner {
         }
         List<String> evidence = new ArrayList<>(blocking);
         evidence.addAll(warnings);
-        return new CheckResult(ID, Status.FOUND, !blocking.isEmpty(), warnings.size(), evidence, SCOPE);
+        return new CheckResult(ID, Status.FOUND, !blocking.isEmpty(), warnings.size(), evidence, SCOPE, findings);
     }
 
     /** O que uma execução do Semgrep concluiu; {@code failure} preenchido significa que não vale. */
-    private record Scan(CheckResult failure, List<String> blocking, List<String> warnings, JsonNode scanned) {
+    private record Scan(CheckResult failure, List<String> blocking, List<String> warnings, List<Finding> findings,
+            JsonNode scanned) {
 
         private static Scan failed(CheckResult failure) {
-            return new Scan(failure, List.of(), List.of(), null);
+            return new Scan(failure, List.of(), List.of(), List.of(), null);
         }
     }
 
@@ -144,14 +148,22 @@ public class SemgrepScanner implements Scanner {
         }
         List<String> blocking = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        List<Finding> findings = new ArrayList<>();
         for (JsonNode result : results) {
             String rule = result.path("check_id").asText("regra");
-            String line = prefix + rule.substring(rule.lastIndexOf('.') + 1) + " "
-                    + Reports.relative(result.path("path").asText("?")) + ":" + result.path("start").path("line").asInt();
-            (BLOCKING.contains(result.path("extra").path("severity").asText()) ? blocking : warnings).add(line);
+            String id = prefix + rule.substring(rule.lastIndexOf('.') + 1);
+            String file = Reports.relative(result.path("path").asText("?"));
+            int number = result.path("start").path("line").asInt();
+            String line = id + " " + file + ":" + number;
+            if (BLOCKING.contains(result.path("extra").path("severity").asText())) {
+                blocking.add(line);
+                findings.add(new Finding(id, file, number, true, line));
+            } else {
+                warnings.add(line);
+            }
         }
         unread.forEach(path -> warnings.add("não lido por inteiro pelo Semgrep: " + path));
-        return new Scan(null, blocking, warnings, scanned);
+        return new Scan(null, blocking, warnings, findings, scanned);
     }
 
     /**

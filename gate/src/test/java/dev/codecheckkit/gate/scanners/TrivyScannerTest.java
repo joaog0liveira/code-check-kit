@@ -87,6 +87,10 @@ class TrivyScannerTest {
         CheckResult result = scan(10, report(LIB, vulnerability("HIGH")), "");
         assertThat(result.blocking()).isTrue();
         assertThat(result.evidence()).containsExactly("CVE-1 g:lib@1.0 (corrigido em 1.1) pom.xml");
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("CVE-1", "pom.xml", 0, true,
+                "CVE-1 g:lib@1.0 (corrigido em 1.1) pom.xml"));
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("CVE-1", "pom.xml", 0, true,
+                "CVE-1 g:lib@1.0 (corrigido em 1.1) pom.xml"));
     }
 
     @Test
@@ -96,6 +100,7 @@ class TrivyScannerTest {
         assertThat(result.status()).isEqualTo(Status.FOUND);
         assertThat(result.blocking()).isFalse();
         assertThat(result.warnings()).isEqualTo(1);
+        assertThat(result.findings()).isEmpty();
     }
 
     @Test
@@ -105,6 +110,8 @@ class TrivyScannerTest {
                 + "{\"ID\":\"DS-0002\",\"Severity\":\"HIGH\",\"Status\":\"FAIL\",\"CauseMetadata\":{\"StartLine\":2}}]}]}", "");
         assertThat(result.blocking()).isTrue();
         assertThat(result.evidence()).containsExactly("DS-0002 Dockerfile:2");
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("DS-0002", "Dockerfile", 2, true, "DS-0002 Dockerfile:2"));
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("DS-0002", "Dockerfile", 2, true, "DS-0002 Dockerfile:2"));
     }
 
     @Test

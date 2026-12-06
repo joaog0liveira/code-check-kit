@@ -61,6 +61,13 @@ class SemgrepScannerTest {
         assertThat(result.blocking()).isTrue();
         assertThat(result.evidence()).containsExactly("sql-concatenado A.java:4");
         assertThat(result.toString()).doesNotContain("trecho-do-codigo");
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("sql-concatenado", "A.java", 4, true,
+                "sql-concatenado A.java:4"));
+    }
+
+    @Test
+    void avisoNaoViraAchadoEstruturado() throws IOException {
+        assertThat(scan(1, report(result("dado-sensivel-em-log", "WARNING"), "", "\"/src/A.java\"")).findings()).isEmpty();
     }
 
     @Test

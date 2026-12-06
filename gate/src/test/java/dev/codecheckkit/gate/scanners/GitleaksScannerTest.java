@@ -92,6 +92,8 @@ class GitleaksScannerTest {
         assertThat(result.blocking()).isTrue();
         assertThat(result.evidence()).containsExactly("github-pat src/A.java:3 (commit 0123456)");
         assertThat(result.toString()).doesNotContain("valor-ficticio");
+        assertThat(result.findings()).containsExactly(new dev.codecheckkit.gate.core.Finding("github-pat", "src/A.java", 3, true,
+                "github-pat src/A.java:3 (commit 0123456)"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package dev.codecheckkit.gate.scanners;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.codecheckkit.gate.core.CheckResult;
+import dev.codecheckkit.gate.core.Finding;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
@@ -113,18 +114,20 @@ public class TrivyScanner implements Scanner {
 
         List<String> blocking = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        List<Finding> findings = new ArrayList<>();
         for (JsonNode result : results) {
             String target = result.path("Target").asText("?");
             for (JsonNode item : result.path("Vulnerabilities")) {
                 String fixed = item.path("FixedVersion").asText("");
-                add(item, blocking, warnings, item.path("VulnerabilityID").asText() + " " + item.path("PkgName").asText()
+                add(item, blocking, warnings, findings, item.path("VulnerabilityID").asText(), target, 0,
+                        item.path("VulnerabilityID").asText() + " " + item.path("PkgName").asText()
                         + "@" + item.path("InstalledVersion").asText()
                         + (fixed.isEmpty() ? " (sem correção publicada) " : " (corrigido em " + fixed + ") ") + target);
             }
             for (JsonNode item : result.path("Misconfigurations")) {
                 if (item.path("Status").asText("FAIL").equals("FAIL")) {
                     int line = item.path("CauseMetadata").path("StartLine").asInt(0);
-                    add(item, blocking, warnings,
+                    add(item, blocking, warnings, findings, item.path("ID").asText(), target, line,
                             item.path("ID").asText() + " " + target + (line > 0 ? ":" + line : ""));
                 }
             }
@@ -142,12 +145,18 @@ public class TrivyScanner implements Scanner {
         }
         List<String> evidence = new ArrayList<>(blocking);
         evidence.addAll(warnings);
-        return CheckResult.found(ID, !blocking.isEmpty(), warnings.size(), evidence);
+        return CheckResult.found(ID, !blocking.isEmpty(), warnings.size(), evidence, findings);
     }
 
-    private static void add(JsonNode item, List<String> blocking, List<String> warnings, String line) {
+    private static void add(JsonNode item, List<String> blocking, List<String> warnings, List<Finding> findings,
+            String rule, String file, int number, String line) {
         String severity = item.path("Severity").asText();
-        (severity.equals("HIGH") || severity.equals("CRITICAL") ? blocking : warnings).add(line);
+        if (severity.equals("HIGH") || severity.equals("CRITICAL")) {
+            blocking.add(line);
+            findings.add(new Finding(rule, file, number, true, line));
+        } else {
+            warnings.add(line);
+        }
     }
 
     private static String uncovered(Set<String> declared, JsonNode results) {
