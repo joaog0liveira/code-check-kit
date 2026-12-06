@@ -31,6 +31,7 @@ O kit está em `${CLAUDE_PLUGIN_ROOT}`. Guias completos: `${CLAUDE_PLUGIN_ROOT}/
 7. **Primeiro teste de integração.** Se nenhum teste faz requisições com o banco, ofereça escrever um, com várias linhas de dados: com uma linha só, um N+1 não aparece.
 8. **O que não se aplica.** Se uma verificação realmente não faz sentido no projeto (por exemplo, `consultas` num projeto sem banco), proponha declará-la em `naoSeAplica` com o motivo. Só declare com a concordância da pessoa; nunca para fazer o gate passar.
 9. **Regras de negócio.** Sugira a skill `code-check-kit:regras` e, para registrar o contexto do projeto, `code-check-kit:aprender`.
-10. **Conferência.** Rode a skill `code-check-kit:checar` e relate o que passou, o que barrou e o que não rodou.
+10. **Entrega (opcional).** Ofereça, sem instalar sem autorização: o pre-commit (`java -jar ${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar hook instalar --projeto <pasta>`) e o modelo `${CLAUDE_PLUGIN_ROOT}/templates/github-workflow.yml` para o CI, com o `@KIT_SHA@` que a pessoa revisou. Explique, conforme `docs/ci.md`, que o CI só protege com proteção de branch e CODEOWNERS, e que exceções vão em `.codecheck/excecoes.json` com dono e validade.
+11. **Conferência.** Rode a skill `code-check-kit:checar` e relate o que passou, o que barrou e o que não rodou.
 
 Avise que o modo completo executa os testes do projeto na máquina da pessoa, fora do Docker.

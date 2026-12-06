@@ -3,8 +3,8 @@
 Verificações para quem vai colocar um projeto no ar: um gate decide, por código, se a entrega passa.
 
 Situação: fases 1 a 3 e etapas 5.1 e 5.2 prontas (Gitleaks, Semgrep, Trivy, padrões em sete linguagens, testes e
-regras de negócio por JUnit XML, N+1 em Java/Spring, memória do projeto e plugin do Claude Code). CI, pre-commit, exceções e proteção da
-política vêm na fase 4.
+regras de negócio por JUnit XML, N+1 em Java/Spring, memória do projeto e plugin do Claude Code). Fase 4 (entrega): modelo de CI, pre-commit, exceções
+registradas e confirmação ao mudar a política — veja [docs/ci.md](docs/ci.md).
 
 ## Instalar no Claude Code
 

@@ -1,0 +1,81 @@
+# Entrega: CI, pre-commit, exceções e política
+
+Esta página reúne o que protege a entrega: o gate no GitHub Actions, o pre-commit, as exceções registradas e a
+proteção dos arquivos que decidem o que é verificado.
+
+## 1. Gate no GitHub Actions
+
+1. Copie [`templates/github-workflow.yml`](../templates/github-workflow.yml) para `.github/workflows/code-check.yml`.
+2. Troque `@KIT_SHA@` pelo commit do kit que **você revisou**. O fluxo baixa e compila o kit nesse commit; uma tag ou
+   branch mudaria sem aviso.
+3. O fluxo usa `fetch-depth: 0`, JDK 21 e o Docker do runner, e roda
+   `check --base origin/<branch de destino>`. O resumo vai para a página do job.
+4. As Actions estão fixadas por SHA completo, com a versão em comentário. Atualize os dois juntos.
+
+Com `--base`, o gate lê `.codecheck/config.json` e `.codecheck/excecoes.json` **da branch de destino**, não do pull
+request. Assim, um PR que afrouxa a configuração ou cria exceção não vale para si mesmo. As mudanças de política do PR
+aparecem no resumo, em "Mudanças na política", para quem revisa. Se a branch de destino ainda não tem `.codecheck`, o
+gate usa a política do PR e avisa que é a primeira adoção. Referência inexistente (clone raso, falta de `fetch-depth: 0`)
+é erro de configuração (saída 3), nunca aprovação.
+
+## 2. Proteção de branch e CODEOWNERS
+
+O workflow sozinho **não** protege: um PR pode alterá-lo. Faça no GitHub:
+
+- Proteção da branch principal exigindo o job `code-check` e pull request antes do merge.
+- Um `CODEOWNERS` cobrindo a política, com revisão obrigatória do dono:
+
+```
+/.codecheck/        @dono-do-projeto
+/.github/workflows/ @dono-do-projeto
+/.gitleaksignore    @dono-do-projeto
+/.semgrepignore     @dono-do-projeto
+/.trivyignore       @dono-do-projeto
+```
+
+## 3. Exceções registradas
+
+Achado aceito de propósito vai em `.codecheck/excecoes.json` (modelo em `templates/excecoes.json`), nunca num arquivo
+de ignorar escondido:
+
+```json
+{ "excecoes": [ {
+  "verificacao": "trivy", "regra": "CVE-2025-0001", "arquivo": "pom.xml",
+  "responsavel": "maria", "motivo": "o trecho vulnerável não é usado",
+  "mitigacao": "atualizar na próxima sprint", "validade": "2027-03-01" } ] }
+```
+
+- Valem para `gitleaks`, `semgrep`, `trivy`, `padroes` e `consultas`; não para `testes` nem `regras`.
+- Casam por verificação + regra + arquivo exatos (sem curinga; a linha é ignorada). Todos os campos são obrigatórios.
+- Validade de no máximo 366 dias. Exceção vencida volta a barrar e o resumo diz de quem era.
+- A exceção aplicada aparece no resumo; a que não casa com nenhum achado é apontada para ser removida.
+
+## 4. Pre-commit
+
+```
+java -jar gate/target/codecheck.jar hook instalar --projeto <pasta>
+```
+
+Instala um hook que roda `check --modo preparados`: só segredos nos arquivos preparados (`git add`), rápido e
+sem rede. Se já existe um hook que não é deste kit, o comando recusa e explica como encadear. O hook local pode ser
+pulado com `git commit --no-verify`: ele ajuda, quem barra de verdade é o CI.
+
+## 5. Confirmação ao mudar a política (plugin do Claude Code)
+
+O plugin traz um hook que pede a sua confirmação antes de o Claude editar `.codecheck/`, `.github/workflows/`,
+`.git/hooks/` e os arquivos `.gitleaksignore`, `.semgrepignore` e `.trivyignore`. Limites:
+
+- Edição feita por comando de shell (`sed`, redirecionamento) **não é detectada**.
+- Sem Java instalado o hook não roda e nada o substitui.
+- É uma confirmação, não uma barreira: o que garante a política é a revisão no CI.
+
+## 6. O que quem trabalha sozinho não consegue garantir
+
+Sem outra pessoa para revisar, o dono do repositório aprova a própria mudança de política: a proteção de branch
+com revisão obrigatória não acrescenta nada além do próprio CI. O que ainda vale:
+
+- O gate roda na branch de destino, então o PR não afrouxa as regras para si mesmo.
+- Mudanças de política ficam visíveis no resumo e no histórico.
+- Contas de administrador podem ignorar a proteção. Não há como o kit impedir isso.
+
+Para ter uma segunda pessoa de verdade, convide alguém como dono no `CODEOWNERS`.

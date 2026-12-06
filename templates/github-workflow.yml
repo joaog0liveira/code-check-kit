@@ -1,0 +1,51 @@
+# Code Check Kit: verificação de cada pull request.
+# Copie para .github/workflows/code-check.yml e troque @KIT_SHA@ pelo commit do kit que você revisou.
+# Leia docs/ci.md: este arquivo só protege se a branch principal exigir o job e o CODEOWNERS cobrir a política.
+name: code-check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  code-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Baixar o projeto com o histórico
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Instalar o JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Baixar e compilar o kit no commit fixo
+        env:
+          KIT_SHA: "@KIT_SHA@"
+        run: |
+          git clone --quiet https://github.com/joaog0liveira/code-check-kit.git "$RUNNER_TEMP/kit"
+          git -C "$RUNNER_TEMP/kit" checkout --quiet --detach "$KIT_SHA"
+          "$RUNNER_TEMP/kit/mvnw" -f "$RUNNER_TEMP/kit/pom.xml" -B -ntp -q -pl gate -am package -DskipTests
+
+      - name: Rodar o gate contra a política da branch de destino
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: |
+          java -jar "$RUNNER_TEMP/kit/gate/target/codecheck.jar" check \
+            --projeto "$GITHUB_WORKSPACE" --base "origin/$BASE_BRANCH"
+
+      - name: Publicar o resumo no job
+        if: always()
+        run: |
+          if [ -f .codecheck/out/summary.md ]; then
+            cat .codecheck/out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "O gate não gerou resumo: veja o log do passo anterior." >> "$GITHUB_STEP_SUMMARY"
+          fi

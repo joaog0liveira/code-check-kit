@@ -44,6 +44,14 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 { "naoSeAplica": [ { "verificacao": "trivy", "motivo": "projeto sem dependências nem infraestrutura" } ] }
 ```
 
+## Exceções, política da base e pre-commit
+
+- `check --base origin/main` lê a configuração e as exceções da branch de destino (para CI).
+- `check --modo preparados` verifica só segredos nos arquivos preparados no Git.
+- `hook instalar` coloca isso no pre-commit; `.codecheck/excecoes.json` registra exceções com dono e validade.
+
+Detalhes e o modelo de GitHub Actions em [ci.md](ci.md).
+
 ## Limites desta versão
 
 - `testes` e `regras` valem em qualquer linguagem que gere JUnit XML ([linguagens.md](linguagens.md)). `padroes` e

@@ -31,5 +31,6 @@ baixa o Maven e bibliotecas; a skill pede autorização antes.
 
 - As skills de revisão e de regras **enviam código do seu projeto ao Claude**.
 - Quem aprova ou barra é o programa. A opinião do Claude só avisa.
-- O Claude só marca uma regra como confirmada com a sua resposta. Nesta versão nada o **impede** tecnicamente de
-  editar os arquivos: revise o diff de `.codecheck/` antes do commit.
+- O Claude só marca uma regra como confirmada com a sua resposta. Um hook do plugin pede a sua confirmação antes de
+  o Claude editar `.codecheck/`, os workflows e os arquivos de ignorar (precisa de Java; edição por comando de shell
+  não é detectada, veja [ci.md](ci.md)). Revise o diff de `.codecheck/` antes do commit.
