@@ -40,7 +40,8 @@ class JavaAcceptanceIT {
         Path wrapper = Path.of("..", windows ? "mvnw.cmd" : "mvnw").toAbsolutePath().normalize();
         write(project, ".codecheck/config.json", """
                 { "testes": { "comando": ["%s", "-B", "-ntp", "-s", "%s", "verify"] },
-                  "naoSeAplica": [ { "verificacao": "trivy", "motivo": "coberto em outro teste" } ] }
+                  "naoSeAplica": [ { "verificacao": "trivy", "motivo": "coberto em outro teste" },
+                                   { "verificacao": "regras", "motivo": "coberto nos testes de regras" } ] }
                 """.formatted(slashes(wrapper), slashes(settings)));
         return project;
     }

@@ -10,6 +10,7 @@ import dev.codecheckkit.gate.scanners.TrivyScanner;
 import dev.codecheckkit.gate.tests.ArchitectureScanner;
 import dev.codecheckkit.gate.tests.ProjectTestsScanner;
 import dev.codecheckkit.gate.tests.QueryScanner;
+import dev.codecheckkit.gate.tests.RulesScanner;
 import dev.codecheckkit.gate.tests.TestRun;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -51,7 +52,7 @@ public final class Main {
             }
             TestRun tests = new TestRun();
             Gate gate = new Gate(List.of(new GitleaksScanner(), new SemgrepScanner(), new TrivyScanner(),
-                    new ProjectTestsScanner(tests), new ArchitectureScanner(tests), new QueryScanner(tests)),
+                    new ProjectTestsScanner(tests), new ArchitectureScanner(tests), new QueryScanner(tests), new RulesScanner(tests)),
                     new SystemCommandRunner());
             GateDecision decision = gate.check(project, mode);
             out.println(Files.readString(project.resolve(".codecheck/out/summary.md"), StandardCharsets.UTF_8));

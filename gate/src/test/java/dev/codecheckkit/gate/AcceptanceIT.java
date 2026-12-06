@@ -39,7 +39,8 @@ class AcceptanceIT {
                 { "naoSeAplica": [
                     { "verificacao": "testes", "motivo": "exemplo sem testes" },
                     { "verificacao": "padroes", "motivo": "exemplo sem testes" },
-                    { "verificacao": "consultas", "motivo": "exemplo sem testes" } ] }
+                    { "verificacao": "consultas", "motivo": "exemplo sem testes" },
+                    { "verificacao": "regras", "motivo": "exemplo sem testes" } ] }
                 """);
     }
 

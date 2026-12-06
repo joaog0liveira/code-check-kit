@@ -29,6 +29,7 @@ class TestStageTest {
     private boolean timeout;
     private final List<String> patterns = new ArrayList<>();
     private final List<String> queries = new ArrayList<>();
+    private final List<String> individual = new ArrayList<>();
     private String executed = "{\"executados\":3,\"falharam\":0}";
     private final FakeRunner runner = new FakeRunner(this::behave);
 
@@ -41,6 +42,9 @@ class TestStageTest {
         Path out = project.resolve(".codecheck/out");
         if (executed != null) {
             Files.writeString(out.resolve("testes-a.jsonl"), executed + "\n");
+        }
+        if (!individual.isEmpty()) {
+            Files.writeString(out.resolve("testes-b.jsonl"), String.join("\n", individual) + "\n");
         }
         if (!patterns.isEmpty()) {
             Files.writeString(out.resolve("padroes-a.jsonl"), String.join("\n", patterns) + "\n");
@@ -282,5 +286,89 @@ class TestStageTest {
         CheckResult result = scan().queries();
         assertThat(result.status()).isEqualTo(Status.NOT_RUN);
         assertThat(result.detail()).contains("nenhuma consulta");
+    }
+
+    // Regras de negócio.
+    private void rules(String content) throws IOException {
+        write(project, ".codecheck/regras.md", content);
+    }
+
+    private void ran(String test, String status) {
+        individual.add("{\"teste\":\"" + test + "\",\"situacao\":\"" + status + "\"}");
+    }
+
+    private CheckResult rulesResult() throws IOException {
+        return new RulesScanner(new TestRun()).run(Contexts.of(project, runner));
+    }
+
+    private static final String CONFIRMED = "## R-001 — Preço no servidor\n- situacao: confirmada\n- teste: PrecoTest#ignora\n";
+
+    @Test
+    void regraConfirmadaComTesteQuePassouPassa() throws IOException {
+        rules(CONFIRMED);
+        ran("ex.PrecoTest#ignora", "passou");
+        CheckResult result = rulesResult();
+        assertThat(result.status()).as(result.detail() + result.evidence()).isEqualTo(Status.PASSED);
+        assertThat(result.detail()).contains("1 regra");
+    }
+
+    @Test
+    void testeQueFalhouSumiuOuFoiPuladoBarra() throws IOException {
+        rules(CONFIRMED);
+        assertThat(rulesResult().blocking()).isTrue();
+        assertThat(rulesResult().evidence()).containsExactly("R-001 (Preço no servidor): PrecoTest#ignora não rodou");
+        ran("ex.PrecoTest#ignora", "pulado");
+        assertThat(rulesResult().blocking()).isTrue();
+        individual.clear();
+        ran("ex.PrecoTest#ignora", "passou");
+        ran("ex.PrecoTest#ignora", "falhou");
+        assertThat(rulesResult().evidence()).containsExactly("R-001 (Preço no servidor): PrecoTest#ignora falhou");
+    }
+
+    @Test
+    void nomeSimplesQueCasaComDuasClassesExigeAsDuas() throws IOException {
+        rules(CONFIRMED);
+        ran("a.PrecoTest#ignora", "passou");
+        ran("b.Externa$PrecoTest#ignora", "falhou");
+        assertThat(rulesResult().blocking()).isTrue();
+        individual.clear();
+        rules(CONFIRMED.replace("PrecoTest#", "a.PrecoTest#"));
+        ran("a.PrecoTest#ignora", "passou");
+        ran("outra.PrecoTest#ignora", "falhou");
+        ran("a.OutroPrecoTest#ignora", "falhou");
+        assertThat(rulesResult().status()).isEqualTo(Status.PASSED);
+    }
+
+    @Test
+    void confirmadaSemTesteSoAvisaSemExecutarNada() throws IOException {
+        rules("## R-002 — Só o dono vê\n- situacao: confirmada\n");
+        CheckResult result = rulesResult();
+        assertThat(result.status()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).containsExactly("R-002 (Só o dono vê): confirmada sem teste");
+        assertThat(runner.commands).isEmpty();
+    }
+
+    @Test
+    void rascunhoNaoTemEfeitoMasAparece() throws IOException {
+        rules("## R-003 — Talvez\n- situacao: rascunho\n- teste: XTest#y\n");
+        CheckResult result = rulesResult();
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).containsExactly("nenhuma regra confirmada");
+        assertThat(result.detail()).contains("R-003");
+    }
+
+    @Test
+    void semArquivoDeRegrasNaoRodou() throws IOException {
+        CheckResult result = rulesResult();
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.detail()).contains("regras.md");
+    }
+
+    @Test
+    void testesQueNaoExecutaramNaoAprovamRegra() throws IOException {
+        rules(CONFIRMED);
+        timeout = true;
+        assertThat(rulesResult().status()).isEqualTo(Status.NOT_RUN);
     }
 }

@@ -110,7 +110,7 @@ class GateTest {
         new Gate(List.of(found), runner).check(project, Mode.FULL);
         assertThat(summary())
                 .contains("abc123", "completo", "semgrep/semgrep", "achou", "regra arquivo:20", "mais 5", "BARRADO",
-                        "Regras de negócio ainda não são verificadas por esta versão.")
+                        "Ausência de alertas não garante")
                 .doesNotContain("regra arquivo:21");
     }
 
@@ -134,6 +134,12 @@ class GateTest {
         } else {
             Files.createSymbolicLink(link, target);
         }
+    }
+
+    @Test
+    void arquivoDeRegrasMalformadoEhErroDeConfiguracao() throws IOException {
+        write(project, ".codecheck/regras.md", "## R-001 — x\n- situacao: confimada\n");
+        assertThat(main("check", "--projeto", project.toString())).isEqualTo(3);
     }
 
     private static int main(String... args) {

@@ -11,6 +11,7 @@ import dev.codecheckkit.gate.core.Scanner;
 import dev.codecheckkit.gate.git.GitRepo;
 import dev.codecheckkit.gate.process.CommandRunner;
 import dev.codecheckkit.gate.report.SummaryWriter;
+import dev.codecheckkit.gate.rules.RuleBook;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,6 +38,9 @@ public class Gate {
         requirePlainFolder(codecheck);
         requirePlainFolder(codecheck.resolve("out"));
         Config config = Config.load(project);
+        if (mode == Mode.FULL && !config.notApplicable().containsKey("regras")) {
+            RuleBook.read(project); // Arquivo de regras malformado é erro de configuração, antes de qualquer análise.
+        }
         Images images = Images.load();
         Path out = project.resolve(".codecheck").resolve("out");
         Directories.delete(out);

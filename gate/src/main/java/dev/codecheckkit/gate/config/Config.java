@@ -18,7 +18,8 @@ import java.util.Set;
 public record Config(Map<String, String> notApplicable, List<String> testCommand, Map<RuleId, String> disabledRules,
         boolean freeze, int maxRepeated, Integer maxTotal) {
 
-    private static final Set<String> CHECKS = Set.of("gitleaks", "semgrep", "trivy", "testes", "padroes", "consultas");
+    private static final Set<String> CHECKS = Set.of("gitleaks", "semgrep", "trivy", "testes", "padroes", "consultas",
+            "regras");
     private static final int DEFAULT_MAX_REPEATED = 5;
 
     private static final ObjectMapper JSON = new ObjectMapper()
