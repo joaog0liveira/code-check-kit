@@ -56,7 +56,8 @@ class RuleBookTest {
         List<BusinessRule> rules = read(EXAMPLE);
         assertThat(rules).containsExactly(
                 new BusinessRule("R-001", "O preço é sempre calculado no servidor", true,
-                        List.of("PedidoServiceTest#ignoraPreco", "ex.OutroTest#tambem")),
+                        List.of(new TestRef("PedidoServiceTest", "ignoraPreco", false),
+                                new TestRef("ex.OutroTest", "tambem", false))),
                 new BusinessRule("R-002", "Só o dono vê o pedido", false, List.of()));
     }
 

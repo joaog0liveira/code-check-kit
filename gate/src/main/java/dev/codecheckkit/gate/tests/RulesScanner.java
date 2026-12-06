@@ -8,6 +8,7 @@ import dev.codecheckkit.gate.core.Scanner;
 import dev.codecheckkit.gate.core.Status;
 import dev.codecheckkit.gate.rules.BusinessRule;
 import dev.codecheckkit.gate.rules.RuleBook;
+import dev.codecheckkit.gate.rules.TestRef;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,19 +52,23 @@ public class RulesScanner implements Scanner {
         if (confirmed.isEmpty()) {
             warnings.add("nenhuma regra confirmada");
         }
-        List<JsonNode> results = List.of();
+        List<TestCaseResult> results = new ArrayList<>();
+        List<String> unproven = List.of();
         if (confirmed.stream().anyMatch(rule -> !rule.tests().isEmpty())) {
             TestRun.Execution execution = tests.execute(context);
             if (execution.failure() != null) {
                 return CheckResult.notRun(ID, execution.failure());
             }
+            unproven = execution.unproven();
+            results.addAll(execution.cases());
             try {
-                results = TestRun.evidence(context, "testes");
+                results.addAll(recorded(context));
             } catch (IOException e) {
                 return CheckResult.notRun(ID, "Evidência de testes ilegível: " + e.getMessage());
             }
         }
         int proven = 0;
+        boolean failed = false;
         for (BusinessRule rule : confirmed) {
             String name = rule.id() + " (" + rule.title() + "): ";
             if (rule.tests().isEmpty()) {
@@ -71,13 +76,14 @@ public class RulesScanner implements Scanner {
                 continue;
             }
             int before = blocking.size();
-            for (String test : rule.tests()) {
-                Set<String> statuses = results.stream().filter(line -> matches(test, line.path("teste").asText("")))
-                        .map(line -> line.path("situacao").asText("")).collect(Collectors.toSet());
+            for (TestRef test : rule.tests()) {
+                Set<String> statuses = results.stream().filter(result -> matches(test, result))
+                        .map(TestCaseResult::status).collect(Collectors.toSet());
                 if (statuses.contains("falhou")) {
+                    failed = true;
                     blocking.add(name + test + " falhou");
                 } else if (statuses.isEmpty()) {
-                    blocking.add(name + test + " não rodou");
+                    blocking.add(name + test + " não rodou" + similar(test, results));
                 } else if (!statuses.equals(Set.of("passou"))) {
                     blocking.add(name + test + " foi pulado");
                 }
@@ -85,6 +91,10 @@ public class RulesScanner implements Scanner {
             if (blocking.size() == before) {
                 proven++;
             }
+        }
+        // Uma suíte sem prova pode esconder a falha do mesmo teste: só uma falha vista dispensa o "não rodou".
+        if (!failed && !unproven.isEmpty()) {
+            return CheckResult.notRun(ID, String.join(" ", unproven));
         }
         String detail = (proven == 1 ? "1 regra confirmada provada por teste."
                 : proven + " regras confirmadas provadas por teste.")
@@ -95,16 +105,42 @@ public class RulesScanner implements Scanner {
                 warnings.size(), evidence, detail);
     }
 
-    /** {@code wanted} pode vir com ou sem pacote; classes internas aceitam ponto ou cifrão. */
-    private static boolean matches(String wanted, String actual) {
-        int mark = actual.indexOf('#');
-        int wantedMark = wanted.indexOf('#');
-        // "Classe#*" é uma falha da classe inteira: vale para qualquer método dela.
-        if (mark < 0 || !actual.endsWith("#*") && !actual.substring(mark).equals(wanted.substring(wantedMark))) {
+    /** O que a biblioteca Java do kit gravou, no mesmo formato dos relatórios. */
+    private static List<TestCaseResult> recorded(ScanContext context) throws IOException {
+        List<TestCaseResult> results = new ArrayList<>();
+        for (JsonNode line : TestRun.evidence(context, "testes")) {
+            String test = line.path("teste").asText("");
+            int mark = test.indexOf('#');
+            if (mark >= 0) {
+                results.add(new TestCaseResult(test.substring(0, mark), test.substring(mark + 1),
+                        line.path("situacao").asText("")));
+            }
+        }
+        return results;
+    }
+
+    private static boolean matches(TestRef wanted, TestCaseResult actual) {
+        // "*" é uma falha da classe inteira: vale para qualquer método dela.
+        if (!sameType(wanted.type(), actual.type())) {
             return false;
         }
-        String type = actual.substring(0, mark).replace('$', '.');
-        String wantedType = wanted.substring(0, wantedMark).replace('$', '.');
-        return type.equals(wantedType) || type.endsWith("." + wantedType);
+        if (actual.name().equals("*") || actual.name().equals(wanted.name())) {
+            return true;
+        }
+        // Casos parametrizados: "metodo(int)[1]" ou "metodo[x]".
+        return !wanted.literal() && actual.name().replaceFirst("\\s*[(\\[].*$", "").equals(wanted.name());
+    }
+
+    /** A classe pode ser citada sem o pacote ou a pasta; classes internas aceitam ponto ou cifrão. */
+    private static boolean sameType(String wanted, String actual) {
+        String type = actual.replace('$', '.').replace('\\', '/');
+        String expected = wanted.replace('$', '.').replace('\\', '/');
+        return type.equals(expected) || type.endsWith("." + expected) || type.endsWith("/" + expected);
+    }
+
+    private static String similar(TestRef wanted, List<TestCaseResult> results) {
+        String names = results.stream().filter(result -> sameType(wanted.type(), result.type()))
+                .map(TestCaseResult::name).distinct().limit(3).collect(Collectors.joining(", "));
+        return names.isEmpty() ? "" : " (nessa classe há: " + names + ")";
     }
 }

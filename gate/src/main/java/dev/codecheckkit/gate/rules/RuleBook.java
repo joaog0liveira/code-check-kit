@@ -28,6 +28,7 @@ public final class RuleBook {
     private static final Pattern LOOKS_LIKE_RULE = Pattern.compile("\\s*#{1,6}\\s*R-\\d+.*");
     private static final Pattern ITEM = Pattern.compile("\\s*- *(\\p{L}+) *:(.*)");
     private static final Pattern TEST = Pattern.compile("[\\p{L}\\p{N}_.$]+#[\\p{L}\\p{N}_$]+");
+    private static final Pattern TEST_ENTRY = Pattern.compile("\\s*(?:\"([^\"]*)\"\\s*|([^,\"]*))(,|$)");
     // Escritas que um leitor vê como título ou item, mas que não estão no formato: nunca podem ser ignoradas.
     private static final Pattern DECORATION =
             Pattern.compile("^(?:[\\s\\p{Z}\\u200B\\u200C\\u200D\\uFEFF>*_+#＃-]|\\d+[.)])+");
@@ -161,16 +162,36 @@ public final class RuleBook {
             if (origin != null && !ORIGINS.contains(plain(origin))) {
                 throw error("origem desconhecida '" + origin + "'");
             }
-            List<String> tests = new ArrayList<>();
-            if (items.containsKey("teste")) {
-                for (String test : items.get("teste").split(",", -1)) {
-                    if (!TEST.matcher(test.strip()).matches()) {
-                        throw error("teste '" + test.strip() + "' não está no formato Classe#metodo");
-                    }
-                    tests.add(test.strip());
+            return new BusinessRule(id, title, confirmed,
+                    items.containsKey("teste") ? tests(items.get("teste")) : List.of());
+        }
+
+        /** Lista separada por vírgulas; entre aspas, vírgulas e espaços fazem parte do nome. */
+        private List<TestRef> tests(String value) {
+            List<TestRef> tests = new ArrayList<>();
+            Matcher entry = TEST_ENTRY.matcher(value);
+            int next = 0;
+            while (true) {
+                if (!entry.find(next) || entry.start() != next) {
+                    throw invalidTest(value.substring(next));
                 }
+                String quoted = entry.group(1);
+                String text = quoted != null ? quoted : entry.group(2).strip();
+                int mark = text.indexOf('#');
+                if (quoted == null && !TEST.matcher(text).matches()
+                        || mark < 0 || text.substring(0, mark).isBlank() || text.substring(mark + 1).isBlank()) {
+                    throw invalidTest(text);
+                }
+                tests.add(new TestRef(text.substring(0, mark), text.substring(mark + 1), quoted != null));
+                if (entry.group(3).isEmpty()) {
+                    return tests;
+                }
+                next = entry.end();
             }
-            return new BusinessRule(id, title, confirmed, tests);
+        }
+
+        private ConfigException invalidTest(String test) {
+            return error("teste '" + test.strip() + "' não está no formato Classe#metodo nem \"arquivo#nome do teste\"");
         }
 
         private ConfigException error(String problem) {
