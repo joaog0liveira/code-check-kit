@@ -2,6 +2,10 @@
 
 As etapas 6 e 7 do design foram concluídas com a publicação da `v0.6.0`. A tag aponta para `a3ad522`, que contém os hashes dos cinco binários publicados. [Release v0.6.0](https://github.com/joaog0liveira/code-check-kit/releases/tag/v0.6.0)
 
+A `v0.6.1` foi a primeira versão publicada com o workflow reutilizável. A tag aponta para `82b7604` e contém o `SHA256SUMS` dos cinco binários publicados. [Release v0.6.1](https://github.com/joaog0liveira/code-check-kit/releases/tag/v0.6.1) · [Preparação](https://github.com/joaog0liveira/code-check-kit/actions/runs/47683677223) · [Publicação](https://github.com/joaog0liveira/code-check-kit/actions/runs/47683902585) · [CI da tag](https://github.com/joaog0liveira/code-check-kit/actions/runs/47683902134)
+
+A instalação da `v0.6.1` foi validada no Windows em um projeto descartável. O Claude Code instalou o plugin pelo marketplace. A skill `configurar` conferiu o binário publicado, criou `.codecheck/` e executou o gate rápido. Gitleaks e Semgrep passaram, com saída `0`.
+
 ## Pronto
 
 Etapas 0 a 5, no crate `gate-rs/`:
@@ -26,7 +30,7 @@ Etapas 0 a 5, no crate `gate-rs/`:
 ## Etapa 7 — aposentadoria do gate Java
 
 - O merge `1eb6c6f` removeu `gate/` e `tools/comparar.sh`. O `pom` mantém as bibliotecas `java/code-check-annotations` e `java/code-check-test`. [PR #1](https://github.com/joaog0liveira/code-check-kit/pull/1)
-- O README e os guias descrevem o binário `codecheck`. O plugin está na versão `0.6.0`.
+- O README e os guias descrevem o binário `codecheck`, distribuído com o plugin a partir da `v0.6.0`.
 
 ## Preparar e publicar uma nova versão
 
