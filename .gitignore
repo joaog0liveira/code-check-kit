@@ -1,5 +1,6 @@
 .superpowers/
 target/
+gate-rs/target/
 .codecheck/out/
 .idea/
 *.iml

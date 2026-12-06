@@ -47,7 +47,7 @@ Atualize os checkboxes deste arquivo ao terminar cada tarefa. O ledger de execu�
 - Consumes: nada
 - Produces: binário `codecheck`; `pub fn run(args: &[String], stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32` em `main.rs` (reexportado pela lib se os testes de integração precisarem — a lib expõe `pub use crate::cli::run`). Pacote da lib: `codecheck`.
 
-- [ ] **Step 1: Teste que falha**
+- [x] **Step 1: Teste que falha**
 
 `cargo test` ainda não existe. Crie o teste em `gate-rs/src/cli.rs`:
 
@@ -64,12 +64,12 @@ fn sem_argumentos_sai_com_tres() {
 }
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `cargo test sem_argumentos` falha porque `run` não existe.
-- [ ] **Step 3: Implementar** `fn run` que, sem `check` nem `hook`, escreve no stderr a mesma linha de uso do Java (`Uso: codecheck check ...` no lugar de `java -jar codecheck.jar`) e devolve 3. O restante dos subcomandos fica para as tarefas 6, 14 e 15; até lá, `check` e `hook` também devolvem 3 com a mensagem de uso, para a comparação da etapa 0 só cobrir “comando desconhecido”.
-- [ ] **Step 4: `cargo test` verde.**
-- [ ] **Step 5: CI** — job `rust` em matriz `ubuntu-latest`, `windows-latest`, `macos-latest`, action `dtolnay/rust-toolchain` fixada por SHA completo (comentário com a versão), `cargo test --locked`. O job Java atual permanece.
-- [ ] **Step 6: `tools/comparar.sh`** — recebe a pasta do kit, constrói o jar (`./mvnw -B -ntp -pl gate -am package -DskipTests`) e o binário (`cargo build --manifest-path gate-rs/Cargo.toml`), roda os dois em `check --modo inexistente` e compara o código 3. Datas e caminhos ainda não entram. Falha se divergir.
-- [ ] **Step 7: Commit** `esqueleto do gate em Rust e script de comparação`
+- [x] **Step 2: Rodar e ver falhar** — `cargo test sem_argumentos` falha porque `run` não existe.
+- [x] **Step 3: Implementar** `fn run` que, sem `check` nem `hook`, escreve no stderr a mesma linha de uso do Java (`Uso: codecheck check ...` no lugar de `java -jar codecheck.jar`) e devolve 3. O restante dos subcomandos fica para as tarefas 6, 14 e 15; até lá, `check` e `hook` também devolvem 3 com a mensagem de uso, para a comparação da etapa 0 só cobrir “comando desconhecido”.
+- [x] **Step 4: `cargo test` verde.**
+- [x] **Step 5: CI** — job `rust` em matriz `ubuntu-latest`, `windows-latest`, `macos-latest`, action `dtolnay/rust-toolchain` fixada por SHA completo (comentário com a versão), `cargo test --locked`. O job Java atual permanece.
+- [x] **Step 6: `tools/comparar.sh`** — recebe a pasta do kit, constrói o jar (`./mvnw -B -ntp -pl gate -am package -DskipTests`) e o binário (`cargo build --manifest-path gate-rs/Cargo.toml`), roda os dois em `check --modo inexistente` e compara o código 3. Datas e caminhos ainda não entram. Falha se divergir.
+- [x] **Step 7: Commit** `esqueleto do gate em Rust e script de comparação`
 
 ### Task 1: Núcleo (`core`)
 

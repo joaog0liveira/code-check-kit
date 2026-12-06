@@ -1,0 +1,14 @@
+[package]
+name = "codecheck"
+version = "0.5.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Gate do Code Check Kit"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "codecheck"
+path = "src/main.rs"
+
+[dependencies]
