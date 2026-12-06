@@ -15,12 +15,18 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.stream.StreamSupport;
 
 /** Padrões no código, somente com as regras locais do kit. */
 public class SemgrepScanner implements Scanner {
 
     private static final String ID = "semgrep";
+    private static final Set<String> UNREADABLE =
+            Set.of("PartialParsing", "Syntax error", "Lexical error", "Timeout");
+    private static final Set<String> OTHER_LANGUAGES =
+            Set.of("cs", "js", "jsx", "mjs", "cjs", "ts", "tsx", "py", "go", "php");
     private static final String SCOPE =
             "Analisado só com as regras do kit: SQL concatenado e dado sensível em log.";
 
@@ -63,11 +69,23 @@ public class SemgrepScanner implements Scanner {
         if (json == null) {
             return CheckResult.notRun(ID, "O relatório está ausente ou ilegível.");
         }
-        if (!json.path("errors").isEmpty()) {
-            return CheckResult.notRun(ID, "Análise incompleta: " + unread(json.path("errors")));
+        Set<String> unread = new LinkedHashSet<>();
+        Set<String> failures = new LinkedHashSet<>();
+        for (JsonNode error : json.path("errors")) {
+            String path = Reports.relative(error.path("path").asText("erro sem arquivo"));
+            (tolerated(error) ? unread : failures).add(path);
         }
-        if (json.path("paths").path("scanned").isEmpty()) {
+        if (!failures.isEmpty()) {
+            failures.addAll(unread);
+            return CheckResult.notRun(ID, "Análise incompleta: " + String.join(", ", failures));
+        }
+        JsonNode scanned = json.path("paths").path("scanned");
+        if (scanned.isEmpty()) {
             return CheckResult.notRun(ID, "O Semgrep não analisou nenhum arquivo.");
+        }
+        if (StreamSupport.stream(scanned.spliterator(), false)
+                .allMatch(path -> unread.contains(Reports.relative(path.asText())))) {
+            return CheckResult.notRun(ID, "O Semgrep não leu nenhum arquivo por inteiro: " + String.join(", ", unread));
         }
         JsonNode results = json.path("results");
         if (outcome.exitCode() == 1 && results.isEmpty()) {
@@ -81,7 +99,8 @@ public class SemgrepScanner implements Scanner {
                     + Reports.relative(result.path("path").asText("?")) + ":" + result.path("start").path("line").asInt();
             (result.path("extra").path("severity").asText().equals("ERROR") ? blocking : warnings).add(line);
         }
-        warnings.addAll(UncoveredLanguages.list(ProjectFiles.list(context), json.path("paths").path("scanned")));
+        unread.forEach(path -> warnings.add("não lido por inteiro pelo Semgrep: " + path));
+        warnings.addAll(UncoveredLanguages.list(ProjectFiles.list(context), scanned));
         if (blocking.isEmpty() && warnings.isEmpty()) {
             return new CheckResult(ID, Status.PASSED, false, 0, List.of(), SCOPE);
         }
@@ -90,11 +109,15 @@ public class SemgrepScanner implements Scanner {
         return new CheckResult(ID, Status.FOUND, !blocking.isEmpty(), warnings.size(), evidence, SCOPE);
     }
 
-    private static String unread(JsonNode errors) {
-        Set<String> files = new LinkedHashSet<>();
-        for (JsonNode error : errors) {
-            files.add(Reports.relative(error.path("path").asText("erro sem arquivo")));
-        }
-        return String.join(", ", files);
+    /**
+     * Arquivo de outra linguagem que o Semgrep não leu por inteiro ou não terminou a tempo vira aviso, para não
+     * derrubar a análise do resto. Em Java, e para qualquer outro erro, a análise não conta.
+     */
+    private static boolean tolerated(JsonNode error) {
+        JsonNode type = error.path("type");
+        String kind = type.isArray() ? type.path(0).asText("") : type.asText("");
+        String path = error.path("path").asText("");
+        return UNREADABLE.contains(kind) && path.startsWith("/src/")
+                && OTHER_LANGUAGES.contains(path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
     }
 }

@@ -113,4 +113,41 @@ class SemgrepScannerTest {
         Files.deleteIfExists(project.resolve(".codecheck/out/semgrep.json"));
         assertNotRun(0, null, "relatório");
     }
+
+    private static String error(String type, String path) {
+        return "{\"type\":" + type + ",\"level\":\"warn\",\"path\":\"" + path + "\"}";
+    }
+
+    private static final String PARTIAL = "[\"PartialParsing\",[]]";
+
+    @Test
+    void arquivoNaoLidoForaDoJavaViraAviso() throws IOException {
+        for (String type : new String[] {PARTIAL, "\"Syntax error\"", "\"Timeout\"", "\"Lexical error\""}) {
+            CheckResult result = scan(0, report("", error(type, "/src/api/B.cs") + "," + error(type, "/src/api/B.cs"),
+                    "\"/src/A.java\",\"/src/api/B.cs\""));
+            assertThat(result.status()).as(type + result.detail()).isEqualTo(Status.FOUND);
+            assertThat(result.blocking()).isFalse();
+            assertThat(result.warnings()).isEqualTo(1);
+            assertThat(result.evidence()).containsExactly("não lido por inteiro pelo Semgrep: api/B.cs");
+        }
+    }
+
+    @Test
+    void achadoEmOutroArquivoContinuaBarrando() throws IOException {
+        CheckResult result = scan(1, report(result("sql-concatenado", "ERROR"), error(PARTIAL, "/src/B.ts"),
+                "\"/src/A.java\",\"/src/B.ts\""));
+        assertThat(result.blocking()).isTrue();
+        assertThat(result.evidence()).containsExactly("sql-concatenado A.java:4", "não lido por inteiro pelo Semgrep: B.ts");
+    }
+
+    @Test
+    void javaNaoLidoOutroErroOuNadaLidoContinuaSemContar() throws IOException {
+        String scanned = "\"/src/A.java\",\"/src/B.cs\"";
+        assertNotRun(0, report("", error(PARTIAL, "/src/A.java"), scanned), "A.java");
+        assertNotRun(0, report("", error(PARTIAL, "/src/B.cs") + "," + error(PARTIAL, "/src/A.java"), scanned), "A.java");
+        assertNotRun(0, report("", error("\"Out of memory\"", "/src/B.cs"), scanned), "B.cs");
+        assertNotRun(0, report("", error(PARTIAL, "/rules/x.yaml"), scanned), "incompleta");
+        assertNotRun(0, report("", "{\"type\":\"Syntax error\"}", scanned), "incompleta");
+        assertNotRun(0, report("", error(PARTIAL, "/src/B.cs"), "\"/src/B.cs\""), "nenhum arquivo por inteiro");
+    }
 }

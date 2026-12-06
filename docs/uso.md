@@ -58,8 +58,8 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 - Dependências: veja a tabela abaixo. O que não puder ser analisado deixa o Trivy como `não rodou`.
 - Há regras de padrões para Java, C#, JavaScript, TypeScript, Python, Go e PHP. O resto aparece como aviso "código não
   analisado". Arquivos `*.min.js` ficam de fora.
-- Um arquivo que o Semgrep não leia por inteiro, em qualquer dessas linguagens, deixa a verificação `semgrep`
-  inteira como `não rodou`.
+- Arquivo de outra linguagem que o Semgrep não leia por inteiro, ou não termine a tempo, aparece como aviso. Se for
+  um arquivo Java, ou se nenhum arquivo for lido por inteiro, a verificação `semgrep` fica `não rodou`.
 - Ausência de alertas não garante que o projeto é seguro.
 
 ## Dependências por linguagem

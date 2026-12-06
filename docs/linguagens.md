@@ -67,9 +67,9 @@ não aparecer, o resumo mostra nomes que existem na mesma classe.
 
 ## Limites
 
-- Um arquivo que o Semgrep não leia por inteiro, ou que estoure o tempo (um pacote JavaScript grande e gerado, por
-  exemplo), deixa a verificação `semgrep` inteira como `não rodou`, inclusive o Java. Arquivos `*.min.js` ficam de
-  fora; pastas geradas devem estar no `.gitignore`.
+- Arquivo de outra linguagem que o Semgrep não leia por inteiro, ou não termine a tempo, aparece como aviso "não
+  lido por inteiro": um problema nele pode passar. Em Java, ou se nenhum arquivo for lido por inteiro, a verificação
+  `semgrep` fica `não rodou`. Arquivos `*.min.js` ficam de fora; pastas geradas devem estar no `.gitignore`.
 - C#: o Semgrep usado não lê por inteiro o construtor primário (`class Servico(IDb db)`), `ref readonly` em
   parâmetros, `using` com apelido para tupla, `$$"""..."""` e padrões de lista com `var`. Pode haver outras
   construções. Registros (`record`) são lidos normalmente.

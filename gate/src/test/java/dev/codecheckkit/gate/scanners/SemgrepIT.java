@@ -142,9 +142,21 @@ class SemgrepIT {
         assertThat(result.status()).as(result.detail() + result.evidence()).isEqualTo(Status.PASSED);
     }
 
-    /** Limite conhecido do Semgrep fixado: o arquivo não é lido por inteiro, então o resultado não vale. */
+    /** Limite conhecido do Semgrep fixado: o arquivo não é lido por inteiro, mas o que ele vê ainda vale. */
     @Test
-    void construtorPrimarioDeCsharpAindaNaoConta() throws IOException {
+    void construtorPrimarioDeCsharpSoAvisaEOAchadoBarra() throws IOException {
+        Fixtures.copy("semgrep/limpo", project);
+        Fixtures.copy("semgrep/csharp/construtor-primario", project);
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isTrue();
+        assertThat(result.evidence()).containsExactly(
+                "sql-concatenado Servico.cs:3", "não lido por inteiro pelo Semgrep: Servico.cs");
+    }
+
+    @Test
+    void projetoSemNenhumArquivoLidoPorInteiroNaoConta() throws IOException {
         Fixtures.copy("semgrep/csharp/construtor-primario", project);
         commitAll(project);
         CheckResult result = scan();
