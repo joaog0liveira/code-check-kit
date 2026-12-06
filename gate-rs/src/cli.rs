@@ -5,6 +5,7 @@ use crate::config::ConfigException;
 use crate::core::Mode;
 use crate::gate::{Gate, GateFailure};
 use crate::process::SystemCommandRunner;
+use crate::scanners::gitleaks::GitleaksScanner;
 
 const USAGE: &str = "\
 Uso: codecheck check [--modo rapido|completo] [--projeto <pasta>] [--base <ref>]
@@ -73,7 +74,7 @@ fn execute(args: &[String]) -> Result<(i32, String), Failure> {
         ))));
     }
     let runner = SystemCommandRunner;
-    let gate = Gate::new(Vec::new(), &runner);
+    let gate = Gate::new(vec![Box::new(GitleaksScanner)], &runner);
     match gate.check(&project, mode, base.as_deref()) {
         Ok(decision) => {
             let summary = std::fs::read_to_string(project.join(".codecheck/out/summary.md")).map_err(|e| Failure::Crashed(e.to_string()))?;
