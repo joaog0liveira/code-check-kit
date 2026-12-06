@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.StreamSupport;
 
-/** Padrões no código, somente com as regras locais do kit. */
+/** Padrões no código, com as regras locais do kit e as que o projeto aprendeu e aprovou. */
 public class SemgrepScanner implements Scanner {
 
     private static final String ID = "semgrep";
@@ -42,32 +42,73 @@ public class SemgrepScanner implements Scanner {
 
     @Override
     public CheckResult run(ScanContext context) throws IOException {
-        Path report = context.outDir().resolve("semgrep.json");
+        ProjectPatterns.Prepared project;
+        try {
+            project = ProjectPatterns.prepare(context);
+        } catch (IOException e) {
+            return CheckResult.notRun(ID, e.getMessage());
+        }
+        // As regras do projeto rodam à parte: uma regra quebrada dele não pode esconder o resultado do kit.
+        Scan kit = scan(context, context.rulesDir().resolve("semgrep"), "/rules", "semgrep.json", "", true);
+        if (kit.failure() != null) {
+            return kit.failure();
+        }
+        List<String> blocking = new ArrayList<>(kit.blocking());
+        Set<String> warnings = new LinkedHashSet<>(kit.warnings());
+        if (project.directory() != null) {
+            Scan own = scan(context, project.directory(), "/projeto-rules", "semgrep-projeto.json", "projeto:", false);
+            if (own.failure() != null) {
+                return CheckResult.notRun(ID, "Regras do projeto: " + own.failure().detail());
+            }
+            blocking.addAll(own.blocking());
+            warnings.addAll(own.warnings());
+        }
+        warnings.addAll(project.warnings());
+        warnings.addAll(UncoveredLanguages.list(ProjectFiles.list(context), kit.scanned()));
+        if (blocking.isEmpty() && warnings.isEmpty()) {
+            return new CheckResult(ID, Status.PASSED, false, 0, List.of(), SCOPE);
+        }
+        List<String> evidence = new ArrayList<>(blocking);
+        evidence.addAll(warnings);
+        return new CheckResult(ID, Status.FOUND, !blocking.isEmpty(), warnings.size(), evidence, SCOPE);
+    }
+
+    /** O que uma execução do Semgrep concluiu; {@code failure} preenchido significa que não vale. */
+    private record Scan(CheckResult failure, List<String> blocking, List<String> warnings, JsonNode scanned) {
+
+        private static Scan failed(CheckResult failure) {
+            return new Scan(failure, List.of(), List.of(), null);
+        }
+    }
+
+    private Scan scan(ScanContext context, Path rules, String mount, String reportName, String prefix, boolean kit)
+            throws IOException {
+        Path report = context.outDir().resolve(reportName);
         Files.deleteIfExists(report);
         ProcessOutcome outcome = context.runner().run(DockerCommand.image(context.images().semgrep())
                 .readOnly(context.projectDir(), "/src")
                 .writable(context.outDir(), "/out")
-                .readOnly(context.rulesDir().resolve("semgrep"), "/rules")
+                .readOnly(rules, mount)
                 .env("GIT_CONFIG_COUNT", "1")
                 .env("GIT_CONFIG_KEY_0", "safe.directory")
                 .env("GIT_CONFIG_VALUE_0", "*")
-                .args("semgrep", "scan", "--config", "/rules", "--metrics=off", "--disable-version-check",
+                .args("semgrep", "scan", "--config", mount, "--metrics=off", "--disable-version-check",
                         "--disable-nosem", "--x-ignore-semgrepignore-files", "--max-target-bytes", "0",
                         "--error", "--exclude", ".codecheck",
                         // Código minificado é gerado e costuma travar a análise; ele aparece como não analisado.
                         "--exclude", "*.min.js",
-                        "--json", "--output", "/out/semgrep.json", "/src")
+                        "--json", "--output", "/out/" + reportName, "/src")
                 .build(), Duration.ofMinutes(15));
         if (outcome.timedOut()) {
-            return CheckResult.notRun(ID, "Tempo esgotado.");
+            return Scan.failed(CheckResult.notRun(ID, "Tempo esgotado."));
         }
         if (outcome.exitCode() != 0 && outcome.exitCode() != 1) {
-            return CheckResult.notRun(ID,
-                    "O Semgrep terminou com erro (saída " + outcome.exitCode() + "). " + Tail.of(outcome.stderr()));
+            return Scan.failed(CheckResult.notRun(ID,
+                    "O Semgrep terminou com erro (saída " + outcome.exitCode() + "). " + Tail.of(outcome.stderr())));
         }
         JsonNode json = Reports.read(report).filter(node -> node.path("results").isArray()).orElse(null);
         if (json == null) {
-            return CheckResult.notRun(ID, "O relatório está ausente ou ilegível.");
+            return Scan.failed(CheckResult.notRun(ID, "O relatório está ausente ou ilegível."));
         }
         Set<String> unread = new LinkedHashSet<>();
         Set<String> failures = new LinkedHashSet<>();
@@ -77,36 +118,32 @@ public class SemgrepScanner implements Scanner {
         }
         if (!failures.isEmpty()) {
             failures.addAll(unread);
-            return CheckResult.notRun(ID, "Análise incompleta: " + String.join(", ", failures));
+            return Scan.failed(CheckResult.notRun(ID, "Análise incompleta: " + String.join(", ", failures)));
         }
         JsonNode scanned = json.path("paths").path("scanned");
-        if (scanned.isEmpty()) {
-            return CheckResult.notRun(ID, "O Semgrep não analisou nenhum arquivo.");
+        // As regras do projeto podem não se aplicar a nenhum arquivo; só a execução do kit precisa ler algo.
+        if (kit && scanned.isEmpty()) {
+            return Scan.failed(CheckResult.notRun(ID, "O Semgrep não analisou nenhum arquivo."));
         }
-        if (StreamSupport.stream(scanned.spliterator(), false)
+        if (kit && StreamSupport.stream(scanned.spliterator(), false)
                 .allMatch(path -> unread.contains(Reports.relative(path.asText())))) {
-            return CheckResult.notRun(ID, "O Semgrep não leu nenhum arquivo por inteiro: " + String.join(", ", unread));
+            return Scan.failed(CheckResult.notRun(ID,
+                    "O Semgrep não leu nenhum arquivo por inteiro: " + String.join(", ", unread)));
         }
         JsonNode results = json.path("results");
         if (outcome.exitCode() == 1 && results.isEmpty()) {
-            return CheckResult.notRun(ID, "A saída 1 não combina com o relatório vazio.");
+            return Scan.failed(CheckResult.notRun(ID, "A saída 1 não combina com o relatório vazio."));
         }
         List<String> blocking = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         for (JsonNode result : results) {
             String rule = result.path("check_id").asText("regra");
-            String line = rule.substring(rule.lastIndexOf('.') + 1) + " "
+            String line = prefix + rule.substring(rule.lastIndexOf('.') + 1) + " "
                     + Reports.relative(result.path("path").asText("?")) + ":" + result.path("start").path("line").asInt();
             (result.path("extra").path("severity").asText().equals("ERROR") ? blocking : warnings).add(line);
         }
         unread.forEach(path -> warnings.add("não lido por inteiro pelo Semgrep: " + path));
-        warnings.addAll(UncoveredLanguages.list(ProjectFiles.list(context), scanned));
-        if (blocking.isEmpty() && warnings.isEmpty()) {
-            return new CheckResult(ID, Status.PASSED, false, 0, List.of(), SCOPE);
-        }
-        List<String> evidence = new ArrayList<>(blocking);
-        evidence.addAll(warnings);
-        return new CheckResult(ID, Status.FOUND, !blocking.isEmpty(), warnings.size(), evidence, SCOPE);
+        return new Scan(null, blocking, warnings, scanned);
     }
 
     /**

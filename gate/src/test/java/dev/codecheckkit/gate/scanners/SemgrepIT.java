@@ -11,6 +11,7 @@ import dev.codecheckkit.gate.support.Contexts;
 import dev.codecheckkit.gate.support.Fixtures;
 import dev.codecheckkit.gate.support.Repos;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -174,5 +175,76 @@ class SemgrepIT {
         assertThat(result.blocking()).isFalse();
         assertThat(result.evidence()).containsExactly(
                 "código não analisado pelo kit, em JavaScript: 1 arquivo(s)");
+    }
+
+    private static final String EXIT_RULE = """
+            rules:
+              - id: %s
+                languages: [java]
+                severity: %s
+                message: Não encerre o programa por dentro.
+                pattern: System.exit(...)
+            """;
+
+    private void projectLesson(String status, String ruleId, String severity) throws IOException {
+        write(project, ".codecheck/memoria.md", "## M-001 — Nada de System.exit\n- tipo: defeito\n- situacao: " + status
+                + "\n- virou: padrao sem-exit\n");
+        write(project, ".codecheck/semgrep/sem-exit.yaml", EXIT_RULE.formatted(ruleId, severity));
+        write(project, "src/Servico.java", "class Servico {\n    void parar() {\n        System.exit(1);\n    }\n}\n");
+        commitAll(project);
+    }
+
+    @Test
+    void padraoAprovadoPeloProjetoBarraOMesmoErro() throws IOException {
+        projectLesson("aprovada", "sem-exit", "ERROR");
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isTrue();
+        assertThat(result.evidence()).containsExactly("projeto:sem-exit src/Servico.java:3");
+    }
+
+    @Test
+    void padraoSoComLicaoPropostaNaoTemEfeito() throws IOException {
+        projectLesson("proposta", "sem-exit", "ERROR");
+        CheckResult result = scan();
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).containsExactly(
+                "regra do projeto sem lição aprovada, não executada: sem-exit.yaml");
+    }
+
+    @Test
+    void regraDoProjetoComIdDoKitSomaSemSubstituir() throws IOException {
+        Fixtures.copy("semgrep/vulneravel", project);
+        projectLesson("aprovada", "sql-concatenado", "ERROR");
+        assertThat(scan().evidence()).containsExactlyInAnyOrder("sql-concatenado PedidoRepository.java:6",
+                "dado-sensivel-em-log LoginService.java:6", "projeto:sql-concatenado src/Servico.java:3");
+    }
+
+    @Test
+    void regraDoProjetoNaoAlteraOCodigo() throws IOException {
+        projectLesson("aprovada", "sem-exit", "ERROR");
+        write(project, ".codecheck/semgrep/sem-exit.yaml", """
+                rules:
+                  - id: sem-exit
+                    languages: [java]
+                    severity: ERROR
+                    message: x
+                    pattern: System.exit(...)
+                    fix: System.out.println(1)
+                """);
+        commitAll(project);
+        String before = Files.readString(project.resolve("src/Servico.java"));
+        assertThat(scan().blocking()).isTrue();
+        assertThat(Files.readString(project.resolve("src/Servico.java"))).isEqualTo(before);
+    }
+
+    @Test
+    void regraDoProjetoQuebradaNaoConta() throws IOException {
+        projectLesson("aprovada", "sem-exit", "ERROR");
+        write(project, ".codecheck/semgrep/sem-exit.yaml", "rules:\n  - id: [quebrada\n");
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.detail()).startsWith("Regras do projeto:");
     }
 }
