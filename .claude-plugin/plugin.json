@@ -6,6 +6,7 @@
   "skills": [
     "./plugin/skills/"
   ],
+  "hooks": "./plugin/hooks/hooks.json",
   "author": {
     "name": "joaog0liveira"
   }
