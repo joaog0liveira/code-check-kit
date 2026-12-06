@@ -1,6 +1,6 @@
 {
   "name": "code-check-kit",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Verificações antes de cada entrega para projetos Java/Spring: segredos, dependências, padrões, N+1 e regras de negócio.",
   "license": "Apache-2.0",
   "skills": [

@@ -46,7 +46,8 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 
 ## Limites desta versão
 
-- Projeto sem testes Java precisa declarar `testes`, `padroes`, `consultas` e `regras` em `naoSeAplica`.
+- `testes` e `regras` valem em qualquer linguagem que gere JUnit XML ([linguagens.md](linguagens.md)). `padroes` e
+  `consultas` dependem da biblioteca Java; sem Java, declare-as em `naoSeAplica`.
 - Sem `.codecheck/regras.md`, a verificação `regras` não roda: escreva as regras ou declare que não se aplica.
 - Não há exceções registradas para os scanners: comentários e arquivos de ignorar não valem, e um falso positivo
   continua barrando. As regras Java podem ser desligadas ou congeladas.
@@ -55,7 +56,8 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
   baixadas depende do Maven Central, que bloqueia temporariamente quem faz muitas consultas (erro 429). Nesse caso o
   resultado é `não rodou`: baixe as dependências antes com `mvn dependency:resolve`.
 - Dependências: veja a tabela abaixo. O que não puder ser analisado deixa o Trivy como `não rodou`.
-- O kit só tem regras de padrões para Java. Código em outra linguagem aparece como aviso "código não analisado".
+- Há regras de padrões para Java, C#, JavaScript, TypeScript, Python, Go e PHP. O resto aparece como aviso "código não
+  analisado".
 - Ausência de alertas não garante que o projeto é seguro.
 
 ## Dependências por linguagem

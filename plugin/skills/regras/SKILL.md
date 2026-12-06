@@ -25,7 +25,7 @@ description: Rascunha e mantém as regras de negócio de um projeto em .codechec
 Explicação livre, depois de uma linha em branco.
 ```
 
-`situacao` é `rascunho` ou `confirmada`. `origem` é `codigo`, `documentacao` ou `pessoa`. `teste` aceita vários, separados por vírgula. Os itens ficam juntos, logo abaixo do título. Identificadores não se repetem nem são reaproveitados.
+`situacao` é `rascunho` ou `confirmada`. `origem` é `codigo`, `documentacao` ou `pessoa`. `teste` aceita vários, separados por vírgula: `Classe#metodo` ou, quando o nome tem espaços, `"classname#nome"` entre aspas, copiado do relatório JUnit XML. Os itens ficam juntos, logo abaixo do título. Identificadores não se repetem nem são reaproveitados.
 
 ## Como trabalhar
 

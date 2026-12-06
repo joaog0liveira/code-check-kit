@@ -24,4 +24,4 @@ description: Roda o gate do Code Check Kit num projeto e explica o resultado. Us
 4. Responda com a decisão primeiro. Depois, para cada item que barra: onde é, o que significa e a correção proposta. Detalhes ficam nos relatórios de `.codecheck/out/`; não copie valores sensíveis.
 5. `não rodou` é pendência, nunca aprovação: diga o que falta para a verificação rodar.
 6. Ofereça corrigir; altere código só depois do aceite e rode o gate de novo.
-7. No modo rápido, diga que dependências, testes, padrões Java, N+1 e regras de negócio não foram verificados.
+7. No modo rápido, diga que dependências, testes, padrões da biblioteca Java, N+1 e regras de negócio não foram verificados.

@@ -1,0 +1,3 @@
+{
+  "testes": { "comando": ["python", "testar.py"], "relatorios": ["junit.xml"] }
+}

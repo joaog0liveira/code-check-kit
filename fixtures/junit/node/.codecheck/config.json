@@ -1,0 +1,6 @@
+{
+  "testes": {
+    "comando": ["node", "--test", "--test-reporter=junit", "--test-reporter-destination=junit.xml"],
+    "relatorios": ["junit.xml"]
+  }
+}
