@@ -79,6 +79,14 @@ class SemgrepScannerTest {
     }
 
     @Test
+    void passarNaoSignificaMaisDoQueAsRegrasDoKit() throws IOException {
+        String detail = "Analisado só com as regras do kit: SQL concatenado e dado sensível em log.";
+        assertThat(scan(0, report("", "", "\"/src/A.java\"")).detail()).isEqualTo(detail);
+        assertThat(scan(1, report(result("sql-concatenado", "ERROR"), "", "\"/src/A.java\"")).detail())
+                .isEqualTo(detail);
+    }
+
+    @Test
     void somenteAvisoNaoBarra() throws IOException {
         CheckResult result = scan(1, report(result("dado-sensivel-em-log", "WARNING"), "", "\"/src/A.java\""));
         assertThat(result.status()).isEqualTo(Status.FOUND);

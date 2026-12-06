@@ -1,0 +1,25 @@
+rules:
+  - id: sql-concatenado
+    languages: [php]
+    severity: ERROR
+    message: SQL montado com variável dentro do texto. Use parâmetros na consulta.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: $DB->$METHOD($ARG, ...)
+                  - pattern: DB::$METHOD($ARG, ...)
+                  - pattern: |
+                      $QUERY = $ARG;
+                      ...
+                      $DB->$METHOD($QUERY, ...);
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(query|exec|prepare|raw|whereRaw|selectRaw|orderByRaw|havingRaw|select|statement|unprepared)$
+              - focus-metavariable: $METHOD
+          - patterns:
+              - pattern: mysqli_query($CONNECTION, $ARG, ...)
+              - focus-metavariable: $ARG
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?is)^(?:"(?=[^"]*\b(select|insert|update|delete)\b)(?=[^"]*(\$[a-z_]|\{\$)).*|(?=.*["'][^"']*\b(select|insert|update|delete|from|where)\b)(?=.*(["']\s*\.\s*\$|\$\w+(\[[^\]]*\]|->\w+)*\s*\.\s*["'])).*)$

@@ -1,0 +1,19 @@
+rules:
+  - id: sql-concatenado
+    languages: [go]
+    severity: ERROR
+    message: SQL montado com variável dentro do texto. Use parâmetros na consulta.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$METHOD(..., $ARG, ...)
+          - pattern: |
+              $QUERY := $ARG
+              ...
+              $DB.$METHOD(..., $QUERY, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(Query|QueryRow|Exec|Prepare|QueryContext|QueryRowContext|ExecContext|PrepareContext|Raw)$
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?is)^(?:fmt\.Sprintf\(\s*["`](?=.*\b(select|insert|update|delete)\b)(?=.*%[a-z+]).*|(?=.*["`][^"`]*\b(select|insert|update|delete|from|where)\b)(?=.*(["`]\s*\+\s*[a-z_]|[\w)\]]\s*\+\s*["`])).*)$
+      - focus-metavariable: $METHOD

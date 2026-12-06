@@ -5,6 +5,7 @@ import dev.codecheckkit.gate.core.CheckResult;
 import dev.codecheckkit.gate.core.Mode;
 import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
+import dev.codecheckkit.gate.core.Status;
 import dev.codecheckkit.gate.process.DockerCommand;
 import dev.codecheckkit.gate.process.ProcessOutcome;
 import java.io.IOException;
@@ -20,6 +21,8 @@ import java.util.Set;
 public class SemgrepScanner implements Scanner {
 
     private static final String ID = "semgrep";
+    private static final String SCOPE =
+            "Analisado só com as regras do kit: SQL concatenado e dado sensível em log.";
 
     @Override
     public String id() {
@@ -78,11 +81,11 @@ public class SemgrepScanner implements Scanner {
         }
         warnings.addAll(UncoveredLanguages.list(ProjectFiles.list(context), json.path("paths").path("scanned")));
         if (blocking.isEmpty() && warnings.isEmpty()) {
-            return CheckResult.passed(ID, 0);
+            return new CheckResult(ID, Status.PASSED, false, 0, List.of(), SCOPE);
         }
         List<String> evidence = new ArrayList<>(blocking);
         evidence.addAll(warnings);
-        return CheckResult.found(ID, !blocking.isEmpty(), warnings.size(), evidence);
+        return new CheckResult(ID, Status.FOUND, !blocking.isEmpty(), warnings.size(), evidence, SCOPE);
     }
 
     private static String unread(JsonNode errors) {

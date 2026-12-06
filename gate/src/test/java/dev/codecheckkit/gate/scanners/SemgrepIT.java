@@ -108,6 +108,8 @@ class SemgrepIT {
     @CsvSource(delimiter = '|', textBlock = """
             csharp     | sql-concatenado Pedidos.cs:6;sql-concatenado Pedidos.cs:7;sql-concatenado Pedidos.cs:8;sql-concatenado Pedidos.cs:9;sql-concatenado Pedidos.cs:11;dado-sensivel-em-log Pedidos.cs:16;dado-sensivel-em-log Pedidos.cs:17
             javascript | sql-concatenado pedidos.ts:3;sql-concatenado pedidos.ts:4;sql-concatenado pedidos.ts:6;sql-concatenado pedidos.ts:7;dado-sensivel-em-log pedidos.ts:11;dado-sensivel-em-log pedidos.ts:12
+            go         | sql-concatenado pedidos.go:5;sql-concatenado pedidos.go:6;sql-concatenado pedidos.go:8;dado-sensivel-em-log pedidos.go:12;dado-sensivel-em-log pedidos.go:13
+            php        | sql-concatenado pedidos.php:4;sql-concatenado pedidos.php:5;sql-concatenado pedidos.php:6;sql-concatenado pedidos.php:8;sql-concatenado pedidos.php:9;dado-sensivel-em-log pedidos.php:13;dado-sensivel-em-log pedidos.php:14
             python     | sql-concatenado pedidos.py:3;sql-concatenado pedidos.py:4;sql-concatenado pedidos.py:5;sql-concatenado pedidos.py:6;sql-concatenado pedidos.py:8;dado-sensivel-em-log pedidos.py:12;dado-sensivel-em-log pedidos.py:13
             """)
     void cadaLinguagemTemOsDefeitosAchados(String language, String expected) throws IOException {
@@ -120,7 +122,8 @@ class SemgrepIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"csharp/limpo", "javascript/limpo", "python/limpo",
+    @ValueSource(strings = {"go/limpo", "php/limpo",
+            "csharp/limpo", "javascript/limpo", "python/limpo",
             "csharp/recente", "javascript/recente", "python/recente"})
     void codigoCorretoERecentePassaSemAviso(String fixture) throws IOException {
         Fixtures.copy("semgrep/" + fixture, project);
@@ -131,7 +134,7 @@ class SemgrepIT {
 
     @Test
     void projetoComVariasLinguagensNaoDeixaCodigoSemAnalise() throws IOException {
-        for (String fixture : new String[] {"limpo", "csharp/limpo", "javascript/limpo", "python/limpo"}) {
+        for (String fixture : new String[] {"limpo", "csharp/limpo", "javascript/limpo", "python/limpo", "go/limpo", "php/limpo"}) {
             Fixtures.copy("semgrep/" + fixture, project.resolve(fixture.replace('/', '-')));
         }
         commitAll(project);

@@ -1,0 +1,19 @@
+rules:
+  - id: dado-sensivel-em-log
+    languages: [php]
+    severity: WARNING
+    message: Possível dado sensível em log. Remova ou mascare o valor.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: error_log(<... $VALUE ...>, ...)
+          - patterns:
+              - pattern-either:
+                  - pattern: $LOG->$LEVEL(..., <... $VALUE ...>, ...)
+                  - pattern: Log::$LEVEL(..., <... $VALUE ...>, ...)
+              - metavariable-regex:
+                  metavariable: $LEVEL
+                  regex: ^(debug|info|notice|warning|error|critical|alert|emergency)$
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i)^\$[\w>\-]*(senha|password|token|cpf)\w*(\(\))?$
