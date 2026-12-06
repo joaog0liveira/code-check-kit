@@ -1,53 +1,64 @@
-# Fase 5 — Outras linguagens (.NET e JavaScript) — rascunho de design
+# Fase 5 — Qualquer linguagem — rascunho de design
 
-> Data: 2026-12-05 · Situação: **rascunho, aguardando respostas e aprovação**. Não é um plano de implementação.
+> Data: 2026-12-05 · Situação: **rascunho, aguardando aprovação**. Não é um plano de implementação.
 
 ## 1. Intenção
 
-O segundo projeto a adotar o kit é em .NET e JavaScript. O kit precisa dar a esse projeto o que dá a um projeto Java: achar problemas reais antes da entrega, sem nunca dizer "passou" para o que não analisou.
+O kit precisa servir a qualquer projeto que chegar, sem saber a linguagem de antemão. O segundo projeto a adotá-lo é em .NET e JavaScript, sem mais detalhes conhecidos. O kit deve achar problemas reais onde souber analisar e dizer claramente onde não soube.
 
-## 2. O que o kit faz hoje num projeto .NET + JavaScript
+## 2. O que existe hoje fora do Java
 
-Medido em 2026-12-05 num projeto de exemplo (um `.csproj` com `Newtonsoft.Json` 12.0.3 sem lockfile, um `.cs` e um `.js` com SQL concatenado e um `Dockerfile`):
+Medido em 2026-12-05. A versão 0.1.1 corrigiu a falha encontrada: pacotes .NET, `requirements.txt` sem versão fixa e outros manifestos eram ignorados sem aviso.
 
-| Verificação | Resultado | Avaliação |
+| Verificação | Fora do Java |
+|---|---|
+| Segredos | Funciona em qualquer linguagem |
+| Dependências | .NET, Node, Python, Go, Rust, PHP, Ruby e outros; o que não puder ser analisado é `não rodou` |
+| Infraestrutura (Docker, Terraform, YAML) | Funciona em qualquer projeto |
+| Padrões no código | Só há regras Java; o resto aparece como "código não analisado" |
+| Testes, regras de negócio, padrões, N+1 | Dependem da biblioteca Java |
+| Skills `regras`, `revisar`, `auditar` | Leem qualquer linguagem, só avisam; `configurar` presume Java |
+
+## 3. Princípio: três níveis
+
+"Preparado para tudo" não pode significar profundidade igual em toda linguagem. Significa:
+
+| Nível | Vale para | Como |
 |---|---|---|
-| Segredos (Gitleaks) | passou | Funciona em qualquer linguagem |
-| Padrões no código (Semgrep) | não rodou | Correto: o kit só tem regras Java |
-| Dependências (Trivy) | achou só um aviso no `Dockerfile` | **Falha:** os pacotes .NET não foram analisados e nada avisou |
-| Testes, padrões, N+1 | dependem da biblioteca Java | Não se aplicam |
-| Regras de negócio | dependem da biblioteca Java | Não funcionam |
-| Skills `regras`, `revisar`, `auditar` | leem qualquer linguagem | Funcionam como aviso; `configurar` presume Java |
+| **Universal** | Qualquer projeto | Segredos, dependências, infraestrutura, revisão pelo Claude, e honestidade sobre o que ficou de fora |
+| **Por formato padrão** | Qualquer linguagem com ferramenta própria | Testes e regras de negócio por JUnit XML; analisadores do projeto por SARIF |
+| **Adaptador** | Linguagens com pacote do kit | Autorização em endpoint, entidade exposta e N+1: exigem conhecer o framework |
 
-A falha do Trivy contraria a regra principal do kit e já está na versão publicada. A correção é pequena e não depende desta fase: `.csproj` com pacotes e sem `packages.lock.json` passa a ser `não rodou`, como já ocorre com Gradle e npm.
+Uma linguagem nova ganha os dois primeiros níveis sem mudança no kit. O terceiro se escreve quando houver um projeto que precise.
 
-## 3. Abordagens
+## 4. Abordagens
 
 | Abordagem | Ganha | Perde |
 |---|---|---|
-| **A. Em etapas, do genérico ao específico (recomendada)** | O projeto .NET/JS ganha valor logo; cada etapa é útil sozinha | Paridade com Java demora |
-| B. Paridade completa em .NET primeiro | .NET fica no mesmo nível do Java | JavaScript espera; é a parte mais cara antes de qualquer entrega |
-| C. Tudo de uma vez | Uma entrega só | Muito tempo sem nada utilizável e revisão difícil |
+| **A. Formatos padrão primeiro, adaptadores depois (recomendada)** | Cada etapa serve a várias linguagens de uma vez | A profundidade em .NET demora |
+| B. Paridade completa em .NET primeiro | .NET fica no nível do Java | Não ajuda nas outras linguagens |
+| C. Um adaptador por linguagem popular | Profundidade em muitas | Muito trabalho antes de qualquer entrega e para manter |
 
-## 4. Etapas da abordagem A (proposta)
+## 5. Etapas da abordagem A (proposta)
 
 | Etapa | Entrega | Aceite |
 |---|---|---|
-| 5.1 Scanners | Cobertura exigida para NuGet (`packages.lock.json`) e npm; regras Semgrep próprias para C#, JavaScript e TypeScript; o gate reconhece o tipo de projeto | Dependência vulnerável e SQL concatenado em cada linguagem barram; falta de lockfile é `não rodou` |
-| 5.2 Testes e regras de negócio | O gate lê resultados de teste em JUnit XML, que `dotnet test`, Jest e Vitest conseguem gerar; `testes` e `regras` valem em qualquer linguagem | Regra confirmada quebrada barra em .NET e em JavaScript; relatório antigo ou ausente não conta |
-| 5.3 .NET | Pacote de testes: endpoint sem autorização, entidade exposta, N+1 via interceptador do Entity Framework Core | Cada regra com exemplo que falha e que passa |
-| 5.4 JavaScript | Regras e contador de consultas para o framework e o acesso a dados usados no projeto | A definir com as respostas abaixo |
-| 5.5 Skills | `configurar`, `checar` e `revisar` reconhecem as três linguagens | Um projeto .NET/JS é adotado só com o plugin |
+| 5.1 Padrões | Regras Semgrep próprias (SQL concatenado, dado sensível em log) para C#, JavaScript/TypeScript e Python; depois Go e PHP | Cada linguagem com exemplo que barra e que passa |
+| 5.2 Testes e regras | O gate roda o comando de teste configurado e lê JUnit XML (`dotnet test`, Jest, Vitest, pytest, PHPUnit, Go) | Regra confirmada quebrada barra; relatório antigo, ausente ou sem teste executado não conta |
+| 5.3 Analisadores do projeto | O gate lê SARIF de comandos configurados (Roslyn, ESLint e outros) na verificação `padroes` | Comando que não roda ou não gera relatório é `não rodou` |
+| 5.4 Contrato público | Formato dos arquivos de evidência documentado, para qualquer linguagem alimentar `padroes` e `consultas` | Um exemplo fora do Java passa pelo gate |
+| 5.5 Adaptador .NET | Endpoint sem autorização, entidade exposta, N+1 no Entity Framework Core | Cada regra com exemplo que falha e que passa |
+| 5.6 Adaptador Node | O mesmo, para o framework que o projeto usar | Definido quando o framework for conhecido |
+| 5.7 Skills | `configurar` reconhece as linguagens do projeto e monta a configuração | Um projeto desconhecido é adotado só com o plugin |
 
-O formato de `regras.md`, a política de exceções e a decisão do gate continuam os mesmos.
+O formato de `regras.md`, as exceções da fase 4 e a decisão do gate continuam os mesmos.
 
-## 5. Decisões em aberto
+## 6. Limites que continuam
 
-1. **.NET:** é ASP.NET Core? Usa Entity Framework Core, Dapper ou SQL direto? Qual versão do .NET e qual ferramenta de teste (xUnit, NUnit, MSTest)?
-2. **JavaScript:** é só a tela (React, Angular, Vue) ou há servidor em Node (Express, NestJS, Next)? JavaScript ou TypeScript? npm, pnpm ou Yarn? Jest ou Vitest?
-3. Onde o projeto roda e é publicado, e se usa GitHub.
-4. **(proposta)** O gate continua em Java. Quem usa .NET passa a precisar também do JDK 21. A alternativa é distribuir o gate como imagem Docker, o que complica executar os testes do projeto.
+- Um gerenciador de dependências que o kit não conhece pode passar sem aviso.
+- Autorização e N+1 sem adaptador só são vistos pela revisão do Claude, que não barra.
+- **(proposta)** O gate continua em Java: quem usa outra linguagem precisa também do JDK 21. Distribuir o gate como imagem Docker complicaria rodar os testes do projeto.
 
-## 6. Ordem em relação à fase 4
+## 7. Ordem em relação à fase 4
 
-A etapa 5.1 dá ao segundo projeto algo utilizável e não depende da fase 4. **(proposta)** Fazer a correção do .NET já, depois 5.1, e então a fase 4, que vale para todas as linguagens.
+**(proposta)** 5.1 e 5.2 primeiro, porque dão cobertura a qualquer projeto; depois a fase 4, que vale para todas as linguagens; depois 5.3 em diante.
