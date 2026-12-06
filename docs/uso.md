@@ -7,7 +7,7 @@
 
 ## O programa
 
-O gate é o binário `codecheck` da release `v0.6.0`. Confira o hash em `plugin/checksums.sha256` antes de rodar. Sem linha para a plataforma, pare: `Sem binário conferido para esta plataforma`. Para desenvolver o próprio kit: `cargo build --manifest-path gate-rs/Cargo.toml`.
+O gate é o binário `codecheck` da release `v0.6.1`. Confira o hash em `plugin/checksums.sha256` antes de rodar. Sem linha para a plataforma, pare: `Sem binário conferido para esta plataforma`. Para desenvolver o próprio kit: `cargo build --manifest-path gate-rs/Cargo.toml`.
 
 ## Rodar
 

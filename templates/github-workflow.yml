@@ -23,7 +23,7 @@ jobs:
 
       - name: Baixar o gate e conferir o hash fixado no plugin
         env:
-          KIT_TAG: v0.6.0
+          KIT_TAG: v0.6.1
           ASSET: codecheck-x86_64-unknown-linux-musl
         run: |
           git clone --quiet --depth 1 --branch "$KIT_TAG" https://github.com/joaog0liveira/code-check-kit.git "$RUNNER_TEMP/kit"
