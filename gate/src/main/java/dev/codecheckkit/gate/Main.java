@@ -3,6 +3,7 @@ package dev.codecheckkit.gate;
 import dev.codecheckkit.gate.config.ConfigException;
 import dev.codecheckkit.gate.core.GateDecision;
 import dev.codecheckkit.gate.core.Mode;
+import dev.codecheckkit.gate.hooks.PreCommit;
 import dev.codecheckkit.gate.process.SystemCommandRunner;
 import dev.codecheckkit.gate.scanners.GitleaksScanner;
 import dev.codecheckkit.gate.scanners.SemgrepScanner;
@@ -21,7 +22,9 @@ import java.util.List;
 
 public final class Main {
 
-    private static final String USAGE = "Uso: java -jar codecheck.jar check [--modo rapido|completo] [--projeto <pasta>] [--base <ref>]";
+    private static final String USAGE = "Uso: java -jar codecheck.jar check [--modo rapido|completo] [--projeto <pasta>] [--base <ref>]\n       java -jar codecheck.jar hook instalar [--projeto <pasta>]";
+
+    private static final String HOOK_USAGE = "Uso: java -jar codecheck.jar hook instalar [--projeto <pasta>]";
 
     private Main() {}
 
@@ -29,8 +32,27 @@ public final class Main {
         System.exit(run(args, System.out, System.err));
     }
 
+    private static int hook(String[] args, PrintStream out) throws IOException {
+        if (args.length != 2 && args.length != 4 || !args[1].equals("instalar")
+                || args.length == 4 && !args[2].equals("--projeto")) {
+            throw new ConfigException(HOOK_USAGE);
+        }
+        Path project = (args.length == 4 ? Path.of(args[3]) : Path.of("")).toAbsolutePath().normalize();
+        Path jar;
+        try {
+            jar = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        } catch (java.net.URISyntaxException | RuntimeException e) {
+            throw new ConfigException("Não foi possível descobrir onde está o codecheck.jar.", e);
+        }
+        out.println(PreCommit.install(project, jar, new SystemCommandRunner()));
+        return GateDecision.OK;
+    }
+
     static int run(String[] args, PrintStream out, PrintStream err) {
         try {
+            if (args.length > 0 && args[0].equals("hook")) {
+                return hook(args, out);
+            }
             if (args.length == 0 || !args[0].equals("check")) {
                 throw new ConfigException(USAGE);
             }

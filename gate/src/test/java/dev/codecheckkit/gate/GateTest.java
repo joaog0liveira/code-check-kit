@@ -177,7 +177,8 @@ class GateTest {
     @Test
     void memoriaMalformadaEhErroDeConfiguracaoNosDoisModos() throws IOException {
         write(project, ".codecheck/memoria.md", "## M-001 — A\n- tipo: contexto\n- situacao: talvez\n");
-        for (Mode mode : Mode.values()) {
+        // O modo preparados (pre-commit) só olha segredos e nem lê a memória.
+        for (Mode mode : new Mode[] {Mode.QUICK, Mode.FULL}) {
             assertThatThrownBy(() -> new Gate(List.of(passing("a", true)), runner).check(project, mode))
                     .isInstanceOf(ConfigException.class).hasMessageContaining("memoria.md");
         }

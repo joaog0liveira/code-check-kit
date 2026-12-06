@@ -40,7 +40,7 @@ public class SemgrepScanner implements Scanner {
 
     @Override
     public boolean runsIn(Mode mode) {
-        return true;
+        return mode != Mode.STAGED;
     }
 
     @Override

@@ -72,8 +72,38 @@ class GitleaksScannerTest {
         assertThat(result.detail()).contains(detail);
     }
 
+    private CheckResult scanStaged() throws IOException {
+        return new GitleaksScanner().run(Contexts.of(project, new FakeRunner(this::behave), Mode.STAGED));
+    }
+
+    @Test
+    void modoPreparadosSoOlhaOQueVaiNoCommit() throws IOException {
+        untracked = "novo.txt\0";
+        shallow = true;
+        submodules = "160000 abc 0\tsub\0";
+        FakeRunner runner = new FakeRunner(this::behave);
+        CheckResult result = new GitleaksScanner().run(Contexts.of(project, runner, Mode.STAGED));
+        assertThat(result.status()).isEqualTo(Status.PASSED);
+        List<String> gitleaks = runner.commands.stream().filter(command -> command.contains("--report-path")).findFirst()
+                .orElseThrow();
+        assertThat(gitleaks).contains("git", "--staged").noneMatch(argument -> argument.startsWith("--log-opts"));
+        assertThat(runner.commands.stream().filter(command -> command.contains("--report-path")).count()).isEqualTo(1);
+    }
+
+    @Test
+    void modoPreparadosBarraAchadoENaoRodaSemRepositorio() throws IOException {
+        dockerExit = 10;
+        report = LEAK;
+        CheckResult result = scanStaged();
+        assertThat(result.blocking()).isTrue();
+        assertThat(result.evidence()).containsExactly("github-pat src/A.java:3 (commit 0123456)");
+        Files.delete(project.resolve(".git"));
+        assertThat(scanStaged().status()).isEqualTo(Status.NOT_RUN);
+    }
+
     @Test
     void rodaNosDoisModos() {
+        assertThat(new GitleaksScanner().runsIn(Mode.STAGED)).isTrue();
         assertThat(new GitleaksScanner().runsIn(Mode.QUICK)).isTrue();
         assertThat(new GitleaksScanner().runsIn(Mode.FULL)).isTrue();
     }

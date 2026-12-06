@@ -47,7 +47,8 @@ public class GitleaksScanner implements Scanner {
         if (repo.isLinkedWorktree()) {
             return CheckResult.notRun(ID, "Pasta de worktree ou submódulo: rode no repositório principal.");
         }
-        if (repo.isShallow()) {
+        boolean staged = context.mode() == Mode.STAGED;
+        if (!staged && repo.isShallow()) {
             return CheckResult.notRun(ID,
                     "Clone raso: o histórico não está completo. No GitHub Actions use 'fetch-depth: 0'.");
         }
@@ -55,15 +56,23 @@ public class GitleaksScanner implements Scanner {
         if (Files.exists(ignoreFile, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(ignoreFile, LinkOption.NOFOLLOW_LINKS)) {
             return CheckResult.notRun(ID, ".gitleaksignore é um link ou não é um arquivo comum: remova-o.");
         }
-        List<String> inner = repo.innerRepositories();
+        List<String> inner = staged ? List.of() : repo.innerRepositories();
         if (!inner.isEmpty()) {
             return CheckResult.notRun(ID, "Submódulos ou repositórios dentro do projeto não são analisados: "
                     + String.join(", ", inner));
         }
         List<String> evidence = new ArrayList<>();
         List<Finding> findings = new ArrayList<>();
+        if (staged) {
+            // Pre-commit: só o que está preparado para entrar no commit.
+            String failure = scan(context, context.projectDir(), "git", "gitleaks-preparados.json", evidence, findings, true);
+            if (failure != null) {
+                return CheckResult.notRun(ID, "Arquivos preparados: " + failure);
+            }
+            return evidence.isEmpty() ? CheckResult.passed(ID, 0) : CheckResult.found(ID, true, 0, evidence, findings);
+        }
         if (repo.hasCommits()) {
-            String failure = scan(context, context.projectDir(), "git", "gitleaks-historico.json", evidence, findings);
+            String failure = scan(context, context.projectDir(), "git", "gitleaks-historico.json", evidence, findings, false);
             if (failure != null) {
                 return CheckResult.notRun(ID, "Histórico: " + failure);
             }
@@ -77,7 +86,7 @@ public class GitleaksScanner implements Scanner {
                     Files.createDirectories(target.getParent());
                     Files.copy(context.projectDir().resolve(file), target, StandardCopyOption.REPLACE_EXISTING);
                 }
-                String failure = scan(context, copy, "dir", "gitleaks-arquivos.json", evidence, findings);
+                String failure = scan(context, copy, "dir", "gitleaks-arquivos.json", evidence, findings, false);
                 if (failure != null) {
                     return CheckResult.notRun(ID, "Arquivos não commitados: " + failure);
                 }
@@ -90,7 +99,7 @@ public class GitleaksScanner implements Scanner {
 
     /** Acrescenta as evidências; devolve o motivo quando a execução não é confiável. */
     private String scan(ScanContext context, Path source, String command, String reportName, List<String> evidence,
-            List<Finding> structured)
+            List<Finding> structured, boolean staged)
             throws IOException {
         Path report = context.outDir().resolve(reportName);
         Files.deleteIfExists(report);
@@ -107,7 +116,9 @@ public class GitleaksScanner implements Scanner {
                 "--no-banner", "--no-color", "--exit-code", String.valueOf(LEAKS), "--config", "/rules/gitleaks.toml",
                 "--gitleaks-ignore-path", "/rules/sem-ignorados",
                 "--report-format", "json", "--report-path", "/out/" + reportName));
-        if (command.equals("git")) {
+        if (staged) {
+            arguments.add("--staged");
+        } else if (command.equals("git")) {
             // Sem --text, um .gitattributes com "-diff" ou "binary" tira o conteúdo do histórico analisado.
             arguments.add("--log-opts=--all --full-history --text");
         }

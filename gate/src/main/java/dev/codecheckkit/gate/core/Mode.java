@@ -4,7 +4,8 @@ import dev.codecheckkit.gate.config.ConfigException;
 
 public enum Mode {
     QUICK("rapido"),
-    FULL("completo");
+    FULL("completo"),
+    STAGED("preparados");
 
     private final String label;
 
@@ -22,6 +23,6 @@ public enum Mode {
                 return mode;
             }
         }
-        throw new ConfigException("Modo desconhecido: '" + value + "'. Use 'rapido' ou 'completo'.");
+        throw new ConfigException("Modo desconhecido: '" + value + "'. Use 'rapido', 'completo' ou 'preparados'.");
     }
 }

@@ -17,8 +17,12 @@ public final class Contexts {
     private Contexts() {}
 
     public static ScanContext of(Path project, CommandRunner runner) throws IOException {
+        return of(project, runner, Mode.FULL);
+    }
+
+    public static ScanContext of(Path project, CommandRunner runner, Mode mode) throws IOException {
         Path out = Files.createDirectories(project.resolve(".codecheck").resolve("out"));
         Files.writeString(out.resolve(".gitignore"), "*\n");
-        return new ScanContext(project, out, RULES, Mode.FULL, Images.load(), runner, Config.load(project));
+        return new ScanContext(project, out, RULES, mode, Images.load(), runner, Config.load(project));
     }
 }

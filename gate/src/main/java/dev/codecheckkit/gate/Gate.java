@@ -63,7 +63,8 @@ public class Gate {
         if (mode == Mode.FULL && !config.notApplicable().containsKey("regras")) {
             RuleBook.read(project); // Arquivo de regras malformado é erro de configuração, antes de qualquer análise.
         }
-        List<String> notes = new ArrayList<>(MemoryBook.read(project).map(Gate::pending).orElse(List.of()));
+        List<String> notes = new ArrayList<>(mode == Mode.STAGED ? List.of()
+                : MemoryBook.read(project).map(Gate::pending).orElse(List.of()));
         notes.addAll(policy.notes());
         Images images = Images.load();
         Path out = project.resolve(".codecheck").resolve("out");
