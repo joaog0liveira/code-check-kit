@@ -5,7 +5,7 @@ padrões do Spring e consultas por requisição (N+1). Testado com Spring Boot 3
 
 ## 1. Instalar as bibliotecas
 
-Ainda não estão no Maven Central: compile o kit, num commit escolhido por você, para o repositório Maven local.
+O gate não exige JDK. Estas bibliotecas, sim. Ainda não estão no Maven Central: compile os módulos Java, num commit escolhido por você, para o repositório Maven local.
 
 ```powershell
 .\mvnw.cmd install -DskipTests

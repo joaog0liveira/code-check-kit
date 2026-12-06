@@ -1,6 +1,7 @@
 # Code Check Kit: verificação de cada pull request.
-# Copie para .github/workflows/code-check.yml e troque @KIT_SHA@ pelo commit do kit que você revisou.
-# Leia docs/ci.md: este arquivo só protege se a branch principal exigir o job e o CODEOWNERS cobrir a política.
+# Copie para .github/workflows/code-check.yml.
+# O hash de cada binário está fixado em plugin/checksums.sha256 do kit, copiado do SHA256SUMS da release.
+# Não use um hash que venha solto no download. Leia docs/ci.md.
 name: code-check
 
 on:
@@ -20,28 +21,28 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Instalar o JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Baixar e compilar o kit no commit fixo
+      - name: Baixar o gate e conferir o hash fixado no plugin
         env:
-          KIT_SHA: "@KIT_SHA@"
+          KIT_TAG: v0.6.0
+          ASSET: codecheck-x86_64-unknown-linux-musl
         run: |
-          case "$KIT_SHA" in *[!0-9a-f]* | "") echo "KIT_SHA deve ser o SHA completo de 40 caracteres do commit do kit." >&2; exit 1;; esac
-          [ "${#KIT_SHA}" -eq 40 ] || { echo "KIT_SHA deve ter 40 caracteres." >&2; exit 1; }
-          git clone --quiet https://github.com/joaog0liveira/code-check-kit.git "$RUNNER_TEMP/kit"
-          git -C "$RUNNER_TEMP/kit" checkout --quiet --detach "$KIT_SHA"
-          "$RUNNER_TEMP/kit/mvnw" -f "$RUNNER_TEMP/kit/pom.xml" -B -ntp -q -pl gate -am package -DskipTests
+          git clone --quiet --depth 1 --branch "$KIT_TAG" https://github.com/joaog0liveira/code-check-kit.git "$RUNNER_TEMP/kit"
+          expected=$(awk -v asset="$ASSET" '$2 == asset { print $1 }' "$RUNNER_TEMP/kit/plugin/checksums.sha256")
+          if [ -z "$expected" ]; then
+            echo "Sem binário conferido para esta plataforma ($ASSET). plugin/checksums.sha256 não tem o hash." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --location \
+            --output codecheck \
+            "https://github.com/joaog0liveira/code-check-kit/releases/download/${KIT_TAG}/${ASSET}"
+          echo "${expected}  codecheck" | sha256sum --check --status
+          chmod +x codecheck
 
       - name: Rodar o gate contra a política da branch de destino
         env:
           BASE_BRANCH: ${{ github.base_ref }}
         run: |
-          java -jar "$RUNNER_TEMP/kit/gate/target/codecheck.jar" check \
-            --projeto "$GITHUB_WORKSPACE" --base "origin/$BASE_BRANCH"
+          ./codecheck check --projeto "$GITHUB_WORKSPACE" --base "origin/$BASE_BRANCH"
 
       - name: Publicar o resumo no job
         if: always()

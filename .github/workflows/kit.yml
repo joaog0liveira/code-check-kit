@@ -22,11 +22,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Compilar e rodar os testes unitários
-        run: ./mvnw -B -ntp install -DskipTests && ./mvnw -B -ntp test
-
-      - name: Testes de integração (com Docker)
-        run: ./mvnw -B -ntp verify -Pit
+      - name: Bibliotecas Java de teste
+        run: ./mvnw -B -ntp test
 
   rust:
     strategy:
@@ -46,23 +43,3 @@ jobs:
 
       - name: Testes do gate em Rust
         run: cargo test --locked --manifest-path gate-rs/Cargo.toml
-
-  comparar:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15
-        with:
-          toolchain: stable
-
-      - name: Java e Rust no mesmo projeto
-        run: bash tools/comparar.sh

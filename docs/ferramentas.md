@@ -1,6 +1,6 @@
 # Ferramentas externas
 
-Executadas em contêiner, nunca copiadas para este repositório. Versões e digests: `gate/src/main/resources/images.json`.
+Executadas em contêiner, nunca copiadas para este repositório. Versões e digests: `gate-rs/images.json`.
 Escolhidas e conferidas em 2026-12-05.
 
 | Ferramenta | Versão | Imagem (Docker Hub) | Licença | Rede na análise | Telemetria |

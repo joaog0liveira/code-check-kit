@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-JDK 21 ou mais novo, Git, Docker em execução e Claude Code.
+Git, Docker em execução e Claude Code. JDK 21 só se o projeto for Java e for usar as bibliotecas de teste.
 
 ## Instalar
 
@@ -13,8 +13,8 @@ Dentro do Claude Code:
 /plugin install code-check-kit@code-check-kit
 ```
 
-Depois, no projeto que quer verificar, peça para configurar o kit. Na primeira vez o programa é compilado, o que
-baixa o Maven e bibliotecas; a skill pede autorização antes.
+Depois, no projeto que quer verificar, peça para configurar o kit. Na primeira vez a skill baixa o binário da release
+e confere o hash fixado em `plugin/checksums.sha256`; pede autorização antes.
 
 ## Skills
 
@@ -32,5 +32,5 @@ baixa o Maven e bibliotecas; a skill pede autorização antes.
 - As skills de revisão e de regras **enviam código do seu projeto ao Claude**.
 - Quem aprova ou barra é o programa. A opinião do Claude só avisa.
 - O Claude só marca uma regra como confirmada com a sua resposta. Um hook do plugin pede a sua confirmação antes de
-  o Claude editar `.codecheck/`, os workflows e os arquivos de ignorar (precisa de Java; edição por comando de shell
-  não é detectada, veja [ci.md](ci.md)). Revise o diff de `.codecheck/` antes do commit.
+  o Claude editar `.codecheck/`, os workflows e os arquivos de ignorar (precisa do binário `codecheck`; edição por
+  comando de shell não é detectada, veja [ci.md](ci.md)). Revise o diff de `.codecheck/` antes do commit.

@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "java",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/plugin/hooks/ProtectPolicy.java"],
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/codecheck",
+            "args": ["hook-plugin"],
             "timeout": 30
           }
         ]

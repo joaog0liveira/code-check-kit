@@ -12,7 +12,6 @@
   <modules>
     <module>java/code-check-annotations</module>
     <module>java/code-check-test</module>
-    <module>gate</module>
   </modules>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>

@@ -1,0 +1,84 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+
+      - name: Ligador musl
+        if: contains(matrix.target, 'linux-musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Compilar
+        run: cargo build --locked --release --manifest-path gate-rs/Cargo.toml --target ${{ matrix.target }}
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+
+      - name: Empacotar
+        shell: bash
+        run: |
+          src="codecheck"
+          if [[ "${{ matrix.target }}" == *windows* ]]; then src="codecheck.exe"; fi
+          built="gate-rs/target/${{ matrix.target }}/release/${src}"
+          name="codecheck-${{ matrix.target }}"
+          if [[ "${{ matrix.target }}" == *windows* ]]; then name="${name}.exe"; fi
+          cp "$built" "$name"
+          python -c "import hashlib,pathlib,sys; p=pathlib.Path(sys.argv[1]); print(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name)" "$name" > "SHA256SUMS-${{ matrix.target }}"
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: codecheck-${{ matrix.target }}
+          path: |
+            codecheck-*
+            SHA256SUMS-*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: codecheck-*
+          merge-multiple: true
+
+      - name: Publicar binários e SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat SHA256SUMS-* | sort > SHA256SUMS
+          rm -f SHA256SUMS-*
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Binários do gate e SHA256SUMS." \
+            SHA256SUMS codecheck-*

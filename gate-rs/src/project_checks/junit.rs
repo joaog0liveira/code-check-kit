@@ -141,7 +141,7 @@ mod tests {
     use super::*;
 
     fn sample(name: &str) -> Vec<TestCaseResult> {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gate/src/test/resources/junit").join(format!("{name}.xml"));
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/junit").join(format!("{name}.xml"));
         read(&path).unwrap()
     }
 

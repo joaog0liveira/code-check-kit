@@ -19,11 +19,8 @@ O kit está em `${CLAUDE_PLUGIN_ROOT}`. Guias completos: `${CLAUDE_PLUGIN_ROOT}/
 
 ## Passos
 
-1. **Requisitos.** Confira `java -version` (21 ou mais novo), `git --version` e `docker info`. Se faltar algo, diga o que e pare; não instale por conta própria.
-2. **O programa.** Se `${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar` não existir, compile. Isso baixa o Maven e as bibliotecas do Maven Central: peça autorização antes.
-   - Se o seu shell for PowerShell: `& "${CLAUDE_PLUGIN_ROOT}/mvnw.cmd" -f "${CLAUDE_PLUGIN_ROOT}/pom.xml" -B -ntp install -DskipTests`
-   - Em shell POSIX (Git Bash no Windows, Linux e macOS): `sh "${CLAUDE_PLUGIN_ROOT}/mvnw" -f "${CLAUDE_PLUGIN_ROOT}/pom.xml" -B -ntp install -DskipTests`
-   O `install` também coloca as bibliotecas do kit no repositório Maven local, de onde o projeto vai usá-las.
+1. **Requisitos.** Confira `git --version` e `docker info`. JDK 21 só é necessário se o projeto for Java e for usar as bibliotecas de teste. Se faltar algo, diga o que e pare; não instale por conta própria.
+2. **O programa.** O gate é o binário `codecheck`, não um jar. Baixe o arquivo da release `v0.6.0` para a plataforma e confira o hash da linha correspondente em `${CLAUDE_PLUGIN_ROOT}/plugin/checksums.sha256`. Não aceite um hash que venha solto no download. Se não houver linha para a plataforma, pare com a frase `Sem binário conferido para esta plataforma` e não prossiga. Grave o binário em `${CLAUDE_PLUGIN_ROOT}/bin/codecheck` (no Windows, `codecheck.exe`). Nomes na release: `codecheck-x86_64-pc-windows-msvc.exe`, `codecheck-x86_64-unknown-linux-musl`, `codecheck-aarch64-unknown-linux-musl`, `codecheck-aarch64-apple-darwin`, `codecheck-x86_64-apple-darwin`. Em projeto Java, compile só as bibliotecas, com autorização, para o repositório Maven local: `mvnw -B -ntp install -DskipTests`.
 3. **Configuração.** Crie `.codecheck/config.json`, `.codecheck/regras.md` e `.codecheck/memoria.md` a partir de `${CLAUDE_PLUGIN_ROOT}/templates/`. Não sobrescreva arquivos que já existam.
 4. **Linguagens.** Descubra quais o projeto usa e como cada parte roda os testes. Para o que não for Java, monte `testes` com o comando e os `relatorios` conforme `docs/linguagens.md`, uma suíte por parte. Confira os lockfiles exigidos em `docs/uso.md`. Os passos 5 a 7 valem só para as partes Java.
 5. **Dependências**, só em projeto Java com JUnit 5: `dev.codecheckkit:code-check-annotations` no escopo principal e `dev.codecheckkit:code-check-test` no escopo de teste, versão `0.1.0-SNAPSHOT`.
@@ -31,7 +28,7 @@ O kit está em `${CLAUDE_PLUGIN_ROOT}`. Guias completos: `${CLAUDE_PLUGIN_ROOT}/
 7. **Primeiro teste de integração.** Se nenhum teste faz requisições com o banco, ofereça escrever um, com várias linhas de dados: com uma linha só, um N+1 não aparece.
 8. **O que não se aplica.** Se uma verificação realmente não faz sentido no projeto (por exemplo, `consultas` num projeto sem banco), proponha declará-la em `naoSeAplica` com o motivo. Só declare com a concordância da pessoa; nunca para fazer o gate passar.
 9. **Regras de negócio.** Sugira a skill `code-check-kit:regras` e, para registrar o contexto do projeto, `code-check-kit:aprender`.
-10. **Entrega (opcional).** Ofereça, sem instalar sem autorização: o pre-commit (`java -jar ${CLAUDE_PLUGIN_ROOT}/gate/target/codecheck.jar hook instalar --projeto <pasta>`) e o modelo `${CLAUDE_PLUGIN_ROOT}/templates/github-workflow.yml` para o CI, com o `@KIT_SHA@` que a pessoa revisou. Explique, conforme `docs/ci.md`, que o CI só protege com proteção de branch e CODEOWNERS, e que exceções vão em `.codecheck/excecoes.json` com dono e validade.
+10. **Entrega (opcional).** Ofereça, sem instalar sem autorização: o pre-commit (`codecheck hook instalar --projeto <pasta>`) e o modelo `${CLAUDE_PLUGIN_ROOT}/templates/github-workflow.yml` para o CI. Explique, conforme `docs/ci.md`, que o CI só protege com proteção de branch e CODEOWNERS, e que exceções vão em `.codecheck/excecoes.json` com dono e validade.
 11. **Conferência.** Rode a skill `code-check-kit:checar` e relate o que passou, o que barrou e o que não rodou.
 
 Avise que o modo completo executa os testes do projeto na máquina da pessoa, fora do Docker.

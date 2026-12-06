@@ -1,0 +1,3 @@
+# Hash de cada binário da release, copiado do SHA256SUMS publicado.
+# Uma linha: <64 hex> <espaço><espaço> <nome do arquivo>.
+# Sem linha para a plataforma, a instalação para. Não use um hash que venha solto no download.

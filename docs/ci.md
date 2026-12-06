@@ -6,10 +6,8 @@ proteção dos arquivos que decidem o que é verificado.
 ## 1. Gate no GitHub Actions
 
 1. Copie [`templates/github-workflow.yml`](../templates/github-workflow.yml) para `.github/workflows/code-check.yml`.
-2. Troque `@KIT_SHA@` pelo commit do kit que **você revisou**. O fluxo baixa e compila o kit nesse commit; uma tag ou
-   branch mudaria sem aviso.
-3. O fluxo usa `fetch-depth: 0`, JDK 21 e o Docker do runner, e roda
-   `check --base origin/<branch de destino>`. O resumo vai para a página do job.
+2. O fluxo baixa o binário da release `v0.6.0` e confere o hash fixado em `plugin/checksums.sha256`. Sem linha para a plataforma, o job para com `Sem binário conferido para esta plataforma`. Não use um hash que venha solto no download.
+3. O fluxo usa `fetch-depth: 0` e o Docker do runner, e roda `check --base origin/<branch de destino>`. O resumo vai para a página do job.
 4. As Actions estão fixadas por SHA completo, com a versão em comentário. Atualize os dois juntos.
 
 Com `--base`, o gate lê `.codecheck/config.json` e `.codecheck/excecoes.json` **da branch de destino**, não do pull
@@ -60,7 +58,7 @@ de ignorar escondido:
 ## 4. Pre-commit
 
 ```
-java -jar gate/target/codecheck.jar hook instalar --projeto <pasta>
+codecheck hook instalar --projeto <pasta>
 ```
 
 Instala um hook (vale também nas worktrees do repositório, mas ali o commit é barrado com a mensagem "Pasta de worktree": nelas use `--no-verify` e deixe o CI conferir) que roda `check --modo preparados`: só segredos nos arquivos preparados (`git add`), rápido e
@@ -74,7 +72,7 @@ O plugin traz um hook que pede a sua confirmação antes de o Claude editar `.co
 
 - Cobre qualquer subpasta da pasta aberta e arquivos fora dela.
 - Edição feita por comando de shell (`sed`, redirecionamento) **não é detectada**.
-- Sem Java instalado o hook não roda e nada o substitui.
+- Sem o binário `codecheck` no plugin o hook não roda e nada o substitui.
 - É uma confirmação, não uma barreira: o que garante a política é a revisão no CI.
 
 ## 6. O que quem trabalha sozinho não consegue garantir

@@ -2,21 +2,17 @@
 
 ## Requisitos
 
-- JDK 21 ou mais novo, Git e Docker em execução.
+- Git e Docker em execução. JDK 21 só entra se o projeto for Java e usar as bibliotecas de teste.
 - O projeto analisado precisa ser um repositório Git completo (não pode ser clone raso nem worktree).
 
-## Gerar o programa
+## O programa
 
-```powershell
-.\mvnw.cmd package
-```
-
-O resultado é `gate/target/codecheck.jar`.
+O gate é o binário `codecheck` da release `v0.6.0`. Confira o hash em `plugin/checksums.sha256` antes de rodar. Sem linha para a plataforma, pare: `Sem binário conferido para esta plataforma`. Para desenvolver o próprio kit: `cargo build --manifest-path gate-rs/Cargo.toml`.
 
 ## Rodar
 
 ```powershell
-java -jar gate/target/codecheck.jar check --projeto C:\caminho\do\projeto
+codecheck check --projeto C:\caminho\do\projeto
 ```
 
 - `--modo rapido`: segredos (Gitleaks) e padrões no código (Semgrep).
@@ -57,8 +53,8 @@ Detalhes e o modelo de GitHub Actions em [ci.md](ci.md).
 - `testes` e `regras` valem em qualquer linguagem que gere JUnit XML ([linguagens.md](linguagens.md)). `padroes` e
   `consultas` dependem da biblioteca Java; sem Java, declare-as em `naoSeAplica`.
 - Sem `.codecheck/regras.md`, a verificação `regras` não roda: escreva as regras ou declare que não se aplica.
-- Não há exceções registradas para os scanners: comentários e arquivos de ignorar não valem, e um falso positivo
-  continua barrando. As regras Java podem ser desligadas ou congeladas.
+- Comentários e arquivos de ignorar das ferramentas não dispensam um achado. A dispensa fica em
+  `.codecheck/excecoes.json`, com dono e validade. As regras Java podem ser desligadas ou congeladas.
 - Dependências Maven `provided`, `system` e `optional` não são analisadas pelo Trivy; aparecem como aviso.
 - O Trivy usa o cache Maven local (`~/.m2/repository`, somente leitura). Projeto cujas dependências nunca foram
   baixadas depende do Maven Central, que bloqueia temporariamente quem faz muitas consultas (erro 429). Nesse caso o
