@@ -422,8 +422,9 @@ mod tests {
     }
 
     fn rejected(json: &str, mentioned: &str) {
-        let dir = std::env::temp_dir().join(format!("cck-config-{}", std::process::id()));
-        let project = dir.join(mentioned.replace([' ', '\'', '.', ':'], "_"));
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let project = std::env::temp_dir().join(format!("cck-config-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&project);
         fs::create_dir_all(&project).unwrap();
         let error = load_with(&project, json).expect_err("deveria rejeitar");
