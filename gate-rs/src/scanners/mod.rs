@@ -1,4 +1,10 @@
 pub mod gitleaks;
+pub mod semgrep;
+pub mod trivy;
+mod coverage;
+mod patterns;
+mod pom;
+mod uncovered;
 
 use serde_json::Value;
 

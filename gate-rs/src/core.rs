@@ -31,6 +31,10 @@ impl CheckResult {
         Self::new(id, Status::Passed, false, warnings, Vec::new(), "", Vec::new())
     }
 
+    pub fn passed_with_detail(id: &str, detail: &str) -> Self {
+        Self::new(id, Status::Passed, false, 0, Vec::new(), detail, Vec::new())
+    }
+
     pub fn found(id: &str, blocking: bool, warnings: i32, evidence: Vec<String>) -> Self {
         Self::found_with(id, blocking, warnings, evidence, Vec::new())
     }
@@ -45,8 +49,23 @@ impl CheckResult {
         Self::new(id, Status::Found, blocking, warnings, evidence, "", findings)
     }
 
+    pub fn found_detailed(
+        id: &str,
+        blocking: bool,
+        warnings: i32,
+        evidence: Vec<String>,
+        detail: &str,
+        findings: Vec<Finding>,
+    ) -> Self {
+        Self::new(id, Status::Found, blocking, warnings, evidence, detail, findings)
+    }
+
     pub fn not_run(id: &str, detail: &str) -> Self {
         Self::new(id, Status::NotRun, true, 0, Vec::new(), detail, Vec::new())
+    }
+
+    pub fn not_run_with(id: &str, detail: &str, evidence: Vec<String>) -> Self {
+        Self::new(id, Status::NotRun, true, 0, evidence, detail, Vec::new())
     }
 
     pub fn not_applicable(id: &str, reason: &str) -> Self {
