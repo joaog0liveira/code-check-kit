@@ -145,14 +145,14 @@ impl Mode {
         }
     }
 
-    pub fn parse(value: &str) -> Result<Self, String> {
+    pub fn parse(value: &str) -> Result<Self, crate::config::ConfigException> {
         match value {
             "rapido" => Ok(Self::Quick),
             "completo" => Ok(Self::Full),
             "preparados" => Ok(Self::Staged),
-            _ => Err(format!(
+            _ => Err(crate::config::ConfigException::new(format!(
                 "Modo desconhecido: '{value}'. Use 'rapido', 'completo' ou 'preparados'."
-            )),
+            ))),
         }
     }
 }
@@ -226,7 +226,7 @@ mod tests {
         assert_eq!(Mode::parse("completo").unwrap().label(), "completo");
         let error = Mode::parse("tudo").unwrap_err();
         assert_eq!(
-            error,
+            error.to_string(),
             "Modo desconhecido: 'tudo'. Use 'rapido', 'completo' ou 'preparados'."
         );
     }
