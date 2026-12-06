@@ -42,9 +42,19 @@ O design previa exceções pelo mecanismo de ignorar de cada ferramenta, conferi
   "mitigacao": "remover na próxima versão", "validade": "2027-03-01" } ] }
 ```
 
----
+## Atualizações de 2026-12-06 (depois das fases 5 e da memória)
 
-### Task 1: Achados estruturados
+Decididas ao começar a execução; valem sobre o texto abaixo.
+
+- **Achados:** `CheckResult` ganha uma lista opcional de `Finding`; os resultados antigos continuam iguais. Podem ter exceção: `gitleaks`, `semgrep` (inclusive `projeto:nome`), `trivy` (vulnerabilidades e configuração), `padroes` e `consultas`. Para `padroes` e `consultas`, o "arquivo" é o texto que identifica o achado (a violação ou a requisição).
+- **Casamento:** `verificacao`, `regra` e `arquivo` iguais, sem curinga. A linha não conta; a mesma regra no mesmo arquivo em outra linha também é liberada.
+- **Validade:** data de hoje até 366 dias à frente; além disso é erro de configuração (exceção sem fim não é exceção).
+- **Política da base:** `--base <ref>` lê `config.json` e `excecoes.json` da base. Os demais arquivos de política (`regras.md`, `memoria.md`, `.codecheck/semgrep/`, `.codecheck/frozen/`, arquivos de ignorar, workflows) não são restaurados: aparecem na seção "Mudanças que afrouxam". Referência inexistente é erro de configuração (saída `3`). Base sem nenhuma política (primeira adoção) usa a do PR e o resumo avisa.
+- **Pre-commit:** novo modo `preparados` (`check --modo preparados`), só Gitleaks sobre o que está preparado para o commit.
+- **Hook do plugin:** protege também `.codecheck/memoria.md` e `.codecheck/semgrep/`. Edição por `Bash` não é detectada e a documentação diz isso.
+- **CI do próprio kit:** o workflow é escrito e validado aqui, mas só vai ao GitHub com autorização, porque a primeira execução em Linux acontece lá.
+
+
 
 **Files:** Create `core/Finding.java`; Modify `core/CheckResult.java`, os scanners, `report/SummaryWriter.java`
 **Interfaces — Produces:** `record Finding(String rule, String file, int line, boolean blocking, String message)`; `CheckResult.findings()`; as evidências em texto passam a ser derivadas deles
@@ -91,3 +101,6 @@ Com `--base`, `config.json` e `excecoes.json` são lidos do ref, e `.codecheck/f
 - [ ] **Step 2:** Testes: o modelo e o workflow do kit são YAML válido, sem Action por tag.
 - [ ] **Step 3:** `docs/ci.md`: instalação, proteção de branch e CODEOWNERS, o que quem trabalha sozinho não consegue garantir.
 - [ ] **Step 4:** Depois de autorização para publicar, conferir a primeira execução em Linux e corrigir o que falhar. Commit `ci: modelo de GitHub Actions`.
+---
+
+### Task 1: Achados estruturados
