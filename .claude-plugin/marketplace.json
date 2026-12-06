@@ -1,0 +1,14 @@
+{
+  "name": "code-check-kit",
+  "owner": {
+    "name": "joaog0liveira"
+  },
+  "plugins": [
+    {
+      "name": "code-check-kit",
+      "source": "./",
+      "description": "Gate determinístico e skills de revisão para projetos Java/Spring."
+    }
+  ],
+  "description": "Verificações de entrega para projetos Java/Spring."
+}
