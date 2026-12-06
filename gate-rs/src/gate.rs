@@ -7,6 +7,7 @@ use crate::bundle::{delete_tree, RulesBundle};
 use crate::config::{Config, ConfigException, Images};
 use crate::core::{CheckResult, GateDecision, Mode};
 use crate::gitinfo::GitRepo;
+use crate::policy::{self, PolicyFailure};
 use crate::process::CommandRunner;
 use crate::report::render;
 use crate::waivers::Waivers;
@@ -51,20 +52,19 @@ impl<'a> Gate<'a> {
         let project = normalize(project);
         require_plain(&project.join(".codecheck"))?;
         require_plain(&project.join(".codecheck").join("out"))?;
-        if let Some(reference) = base {
-            let repo = GitRepo::new(&project, self.runner);
-            let exists = repo.is_repository() && repo.resolves(reference).unwrap_or(false);
-            if !exists {
-                return Err(GateFailure::Config(ConfigException::new(format!(
-                    "A base '{reference}' não existe neste clone. No GitHub Actions use 'fetch-depth: 0' e o nome completo, como origin/main."
-                ))));
+        let (config, waivers, mut notes) = if let Some(reference) = base {
+            match policy::from_base(&project, self.runner, reference, today) {
+                Ok(loaded) => (loaded.config, loaded.waivers, loaded.notes),
+                Err(PolicyFailure::Config(error)) => return Err(GateFailure::Config(error)),
+                Err(PolicyFailure::Io(error)) => return Err(GateFailure::Io(error)),
             }
-            return Err(GateFailure::Config(ConfigException::new(
-                "A política da base ainda não foi portada.",
-            )));
-        }
-        let config = Config::load(&project).map_err(GateFailure::Config)?;
-        let waivers = Waivers::load(&project, today).map_err(GateFailure::Config)?;
+        } else {
+            (
+                Config::load(&project).map_err(GateFailure::Config)?,
+                Waivers::load(&project, today).map_err(GateFailure::Config)?,
+                Vec::new(),
+            )
+        };
         let images = Images::load().map_err(GateFailure::Config)?;
         let out = project.join(".codecheck").join("out");
         delete_tree(&out).map_err(GateFailure::Io)?;
@@ -92,6 +92,7 @@ impl<'a> Gate<'a> {
             results.push(run_scanner(scanner.as_ref(), &context));
         }
         let applied = waivers.apply(results, today);
+        notes.extend(applied.notes);
         let decision = GateDecision::of(applied.results);
         let commit = GitRepo::new(&project, self.runner).head().unwrap_or_else(|_| "desconhecido".into());
         let when = Utc
@@ -99,7 +100,7 @@ impl<'a> Gate<'a> {
             .single()
             .unwrap_or_else(|| DateTime::<Utc>::from_timestamp(0, 0).unwrap())
             .fixed_offset();
-        let text = render(&decision, mode, &commit, when, &images, &applied.notes);
+        let text = render(&decision, mode, &commit, when, &images, &notes);
         std::fs::write(out.join("summary.md"), &text).map_err(GateFailure::Io)?;
         Ok(decision)
     }
@@ -357,6 +358,63 @@ mod tests {
         let gate = Gate::new(vec![], &runner);
         let error = gate.check(&dir, Mode::Full, Some("--nope")).unwrap_err();
         assert!(error.to_string().contains("não existe neste clone"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn com_base_o_gate_ainda_executa_o_que_o_pull_request_desligou() {
+        let dir = project("base-liga");
+        let status = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&dir)
+            .env("GIT_AUTHOR_NAME", "Teste")
+            .env("GIT_AUTHOR_EMAIL", "teste@example.com")
+            .env("GIT_COMMITTER_NAME", "Teste")
+            .env("GIT_COMMITTER_EMAIL", "teste@example.com")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        fs::create_dir_all(dir.join(".codecheck")).unwrap();
+        fs::write(dir.join("LEIAME.md"), "x\n").unwrap();
+        fs::write(dir.join(".codecheck/config.json"), "{}\n").unwrap();
+        let commit = |args: &[&str]| {
+            assert!(std::process::Command::new("git")
+                .args(args)
+                .current_dir(&dir)
+                .env("GIT_AUTHOR_NAME", "Teste")
+                .env("GIT_AUTHOR_EMAIL", "teste@example.com")
+                .env("GIT_COMMITTER_NAME", "Teste")
+                .env("GIT_COMMITTER_EMAIL", "teste@example.com")
+                .status()
+                .unwrap()
+                .success());
+        };
+        commit(&["add", "."]);
+        commit(&["commit", "-q", "-m", "base"]);
+        commit(&["branch", "-M", "main"]);
+        commit(&["checkout", "-q", "-b", "pr"]);
+        fs::write(
+            dir.join(".codecheck/config.json"),
+            r#"{"naoSeAplica":[{"verificacao":"trivy","motivo":"sem dependências"}]}"#,
+        )
+        .unwrap();
+        commit(&["add", "."]);
+        commit(&["commit", "-q", "-m", "desliga"]);
+        static CALLED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        CALLED.lock().unwrap().clear();
+        let runner = Fake;
+        let gate = Gate::new(vec![Box::new(Scripted { id: "trivy", quick: true, called: &CALLED, panic: false })], &runner);
+        let without = gate.check(&dir, Mode::Quick, None).unwrap();
+        assert!(CALLED.lock().unwrap().is_empty(), "sem base a trivy desligada não roda");
+        assert_eq!(without.exit_code, 2);
+        CALLED.lock().unwrap().clear();
+        let runner = crate::process::SystemCommandRunner;
+        let gate = Gate::new(vec![Box::new(Scripted { id: "trivy", quick: true, called: &CALLED, panic: false })], &runner);
+        let decision = gate.check(&dir, Mode::Quick, Some("main")).unwrap();
+        assert_eq!(CALLED.lock().unwrap().as_slice(), ["trivy"]);
+        assert_eq!(decision.exit_code, 0);
+        let summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(summary.contains("lidas da base main") && summary.contains(".codecheck/config.json (alterado)"), "{summary}");
         let _ = fs::remove_dir_all(&dir);
     }
 
