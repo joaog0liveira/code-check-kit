@@ -1,0 +1,305 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Component, Path, PathBuf};
+
+use chrono::{DateTime, TimeZone, Utc};
+
+use crate::bundle::{delete_tree, RulesBundle};
+use crate::config::{Config, ConfigException, Images};
+use crate::core::{CheckResult, GateDecision, Mode};
+use crate::gitinfo::GitRepo;
+use crate::process::CommandRunner;
+use crate::report::render;
+
+pub struct ScanContext<'a> {
+    pub project_dir: &'a Path,
+    pub out_dir: &'a Path,
+    pub rules_dir: &'a Path,
+    pub mode: Mode,
+    pub images: &'a Images,
+    pub runner: &'a dyn CommandRunner,
+    pub config: &'a Config,
+}
+
+pub trait Scanner {
+    fn id(&self) -> &str;
+    fn runs_in(&self, mode: Mode) -> bool;
+    fn run(&self, ctx: &ScanContext) -> CheckResult;
+}
+
+pub struct Gate<'a> {
+    scanners: Vec<Box<dyn Scanner + 'a>>,
+    runner: &'a dyn CommandRunner,
+}
+
+impl<'a> Gate<'a> {
+    pub fn new(scanners: Vec<Box<dyn Scanner + 'a>>, runner: &'a dyn CommandRunner) -> Self {
+        Self { scanners, runner }
+    }
+
+    pub fn check(&self, project: &Path, mode: Mode, base: Option<&str>) -> Result<GateDecision, GateFailure> {
+        let project = normalize(project);
+        require_plain(&project.join(".codecheck"))?;
+        require_plain(&project.join(".codecheck").join("out"))?;
+        if let Some(reference) = base {
+            let repo = GitRepo::new(&project, self.runner);
+            let exists = repo.is_repository() && repo.resolves(reference).unwrap_or(false);
+            if !exists {
+                return Err(GateFailure::Config(ConfigException::new(format!(
+                    "A base '{reference}' não existe neste clone. No GitHub Actions use 'fetch-depth: 0' e o nome completo, como origin/main."
+                ))));
+            }
+            return Err(GateFailure::Config(ConfigException::new(
+                "A política da base ainda não foi portada.",
+            )));
+        }
+        let config = Config::load(&project).map_err(GateFailure::Config)?;
+        let images = Images::load().map_err(GateFailure::Config)?;
+        let out = project.join(".codecheck").join("out");
+        delete_tree(&out).map_err(GateFailure::Io)?;
+        std::fs::create_dir_all(&out).map_err(GateFailure::Io)?;
+        std::fs::write(out.join(".gitignore"), "*\n").map_err(GateFailure::Io)?;
+        let bundle = RulesBundle::extract().map_err(GateFailure::Io)?;
+        let context = ScanContext {
+            project_dir: &project,
+            out_dir: &out,
+            rules_dir: bundle.directory(),
+            mode,
+            images: &images,
+            runner: self.runner,
+            config: &config,
+        };
+        let mut results = Vec::new();
+        for scanner in &self.scanners {
+            if !scanner.runs_in(mode) {
+                continue;
+            }
+            if let Some(reason) = config.not_applicable().get(scanner.id()) {
+                results.push(CheckResult::not_applicable(scanner.id(), reason));
+                continue;
+            }
+            results.push(run_scanner(scanner.as_ref(), &context));
+        }
+        let decision = GateDecision::of(results);
+        let commit = GitRepo::new(&project, self.runner).head().unwrap_or_else(|_| "desconhecido".into());
+        let when = Utc
+            .timestamp_opt(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0), 0)
+            .single()
+            .unwrap_or_else(|| DateTime::<Utc>::from_timestamp(0, 0).unwrap())
+            .fixed_offset();
+        let text = render(&decision, mode, &commit, when, &images, &[]);
+        std::fs::write(out.join("summary.md"), &text).map_err(GateFailure::Io)?;
+        Ok(decision)
+    }
+}
+
+fn run_scanner(scanner: &dyn Scanner, ctx: &ScanContext) -> CheckResult {
+    let id = scanner.id().to_string();
+    match catch_unwind(AssertUnwindSafe(|| scanner.run(ctx))) {
+        Ok(result) => result,
+        Err(payload) => {
+            let message = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
+                .unwrap_or_else(|| "falha desconhecida".into());
+            CheckResult::not_run(&id, &message)
+        }
+    }
+}
+
+fn require_plain(folder: &Path) -> Result<(), GateFailure> {
+    let meta = match std::fs::symlink_metadata(folder) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(GateFailure::Io(error)),
+        Ok(meta) => meta,
+    };
+    let link = meta.file_type().is_symlink() || reparse_point(&meta);
+    if !meta.is_dir() || link {
+        return Err(GateFailure::Config(ConfigException::new(format!(
+            "{} precisa ser uma pasta comum, não um link.",
+            folder.display()
+        ))));
+    }
+    Ok(())
+}
+
+fn reparse_point(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        return meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = meta;
+        false
+    }
+}
+
+fn normalize(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut out = PathBuf::new();
+    for component in absolute.components() {
+        match component {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+#[derive(Debug)]
+pub enum GateFailure {
+    Config(ConfigException),
+    Io(std::io::Error),
+}
+
+impl std::fmt::Display for GateFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Config(error) => write!(f, "{error}"),
+            Self::Io(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::process::ProcessOutcome;
+    use std::fs;
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    struct Fake;
+
+    impl CommandRunner for Fake {
+        fn run(&self, _: &[String], _: Duration, _: Option<&Path>, _: &[(String, String)]) -> std::io::Result<ProcessOutcome> {
+            Ok(ProcessOutcome { exit_code: 0, timed_out: false, stdout: "abc123\n".into(), stderr: String::new() })
+        }
+    }
+
+    struct Scripted {
+        id: &'static str,
+        quick: bool,
+        called: &'static Mutex<Vec<String>>,
+        panic: bool,
+    }
+
+    impl Scanner for Scripted {
+        fn id(&self) -> &str {
+            self.id
+        }
+        fn runs_in(&self, mode: Mode) -> bool {
+            self.quick || mode == Mode::Full
+        }
+        fn run(&self, _: &ScanContext) -> CheckResult {
+            self.called.lock().unwrap().push(self.id.into());
+            if self.panic {
+                panic!("quebrou");
+            }
+            CheckResult::passed(self.id, 0)
+        }
+    }
+
+    fn project(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cck-gate-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn modo_rapido_nao_chama_o_que_e_so_do_completo() {
+        static CALLED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        CALLED.lock().unwrap().clear();
+        let dir = project("rapido");
+        let runner = Fake;
+        let gate = Gate::new(
+            vec![
+                Box::new(Scripted { id: "semgrep", quick: true, called: &CALLED, panic: false }),
+                Box::new(Scripted { id: "trivy", quick: false, called: &CALLED, panic: false }),
+            ],
+            &runner,
+        );
+        gate.check(&dir, Mode::Quick, None).unwrap();
+        assert_eq!(CALLED.lock().unwrap().as_slice(), ["semgrep"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn falha_de_um_scanner_vira_nao_rodou_e_os_outros_continuam() {
+        static CALLED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        CALLED.lock().unwrap().clear();
+        let dir = project("falha");
+        let runner = Fake;
+        let gate = Gate::new(
+            vec![
+                Box::new(Scripted { id: "gitleaks", quick: true, called: &CALLED, panic: true }),
+                Box::new(Scripted { id: "semgrep", quick: true, called: &CALLED, panic: false }),
+            ],
+            &runner,
+        );
+        let decision = gate.check(&dir, Mode::Full, None).unwrap();
+        assert_eq!(decision.exit_code, 2);
+        assert_eq!(decision.results[0].status(), crate::core::Status::NotRun);
+        assert_eq!(CALLED.lock().unwrap().as_slice(), ["gitleaks", "semgrep"]);
+        let summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(summary.contains("não rodou") && summary.contains("quebrou"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn declarado_nao_aplicavel_nao_executa() {
+        static CALLED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        CALLED.lock().unwrap().clear();
+        let dir = project("na");
+        fs::create_dir_all(dir.join(".codecheck")).unwrap();
+        fs::write(
+            dir.join(".codecheck/config.json"),
+            r#"{"naoSeAplica":[{"verificacao":"trivy","motivo":"sem dependências"}]}"#,
+        )
+        .unwrap();
+        let runner = Fake;
+        let gate = Gate::new(
+            vec![
+                Box::new(Scripted { id: "semgrep", quick: true, called: &CALLED, panic: false }),
+                Box::new(Scripted { id: "trivy", quick: false, called: &CALLED, panic: false }),
+            ],
+            &runner,
+        );
+        let decision = gate.check(&dir, Mode::Full, None).unwrap();
+        assert_eq!(CALLED.lock().unwrap().as_slice(), ["semgrep"]);
+        assert_eq!(decision.exit_code, 0);
+        let summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(summary.contains("não se aplica") && summary.contains("sem dependências"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn relatorio_anterior_e_apagado() {
+        let dir = project("antigo");
+        fs::create_dir_all(dir.join(".codecheck/out")).unwrap();
+        fs::write(dir.join(".codecheck/out/semgrep.json"), "{\"results\":[]}").unwrap();
+        let runner = Fake;
+        let gate = Gate::new(vec![], &runner);
+        gate.check(&dir, Mode::Quick, None).unwrap();
+        assert!(!dir.join(".codecheck/out/semgrep.json").exists());
+        assert_eq!(fs::read_to_string(dir.join(".codecheck/out/.gitignore")).unwrap(), "*\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn base_inexistente_e_erro_de_configuracao() {
+        let dir = project("base");
+        let runner = Fake;
+        let gate = Gate::new(vec![], &runner);
+        let error = gate.check(&dir, Mode::Full, Some("--nope")).unwrap_err();
+        assert!(error.to_string().contains("não existe neste clone"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
