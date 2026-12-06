@@ -132,10 +132,14 @@ jobs:
             asset="codecheck-$target"
             if [[ "$target" == *windows* ]]; then asset="$asset.exe"; fi
             assets+=("$asset")
-            awk -v asset="$asset" '
+            if ! awk -v asset="$asset" '
+              { sub(/\r$/, "") }
               length($1) == 64 && $0 == $1 "  " asset && $1 ~ /^[a-f0-9]+$/ { print; count++ }
               END { if (count != 1 || NR != 1) exit 1 }
-            ' "SHA256SUMS-$target"
+            ' "SHA256SUMS-$target"; then
+              echo "Manifesto inválido para $asset." >&2
+              exit 1
+            fi
           done > SHA256SUMS
           sort -o SHA256SUMS SHA256SUMS
           sha256sum --check --strict SHA256SUMS
