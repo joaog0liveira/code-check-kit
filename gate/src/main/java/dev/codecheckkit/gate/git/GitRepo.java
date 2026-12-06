@@ -75,6 +75,50 @@ public class GitRepo {
         return found;
     }
 
+    /** Referência segura para passar ao Git: nada que pareça opção. */
+    private static boolean plainRef(String ref) {
+        return ref.matches("[A-Za-z0-9][A-Za-z0-9._/@~^-]*");
+    }
+
+    public boolean resolves(String ref) throws IOException {
+        return plainRef(ref) && git("rev-parse", "--verify", "-q", ref + "^{commit}").exitCode() == 0;
+    }
+
+    /** O conteúdo de um arquivo em outra versão; vazio quando ele não existia lá. */
+    public java.util.Optional<String> show(String ref, String path) throws IOException {
+        ProcessOutcome outcome = git("show", ref + ":" + path);
+        return outcome.exitCode() == 0 ? java.util.Optional.of(outcome.stdout()) : java.util.Optional.empty();
+    }
+
+    /** Arquivos versionados numa pasta de outra versão. */
+    public List<String> listTracked(String ref, String folder) throws IOException {
+        return list("ls-tree", "-r", "--name-only", "-z", ref, "--", folder);
+    }
+
+    /** Arquivo e situação (A, M, D) das mudanças entre a base e o HEAD. */
+    public java.util.Map<String, String> changes(String ref) throws IOException {
+        java.util.Map<String, String> changes = new java.util.LinkedHashMap<>();
+        List<String> tokens = list("diff", "--name-status", "-z", "--no-renames", ref + "...HEAD");
+        for (int i = 0; i + 1 < tokens.size(); i += 2) {
+            changes.put(tokens.get(i + 1), tokens.get(i).substring(0, 1));
+        }
+        return changes;
+    }
+
+    /** Linhas acrescentadas, por arquivo, entre a base e o HEAD. */
+    public java.util.Map<String, List<String>> addedLines(String ref) throws IOException {
+        java.util.Map<String, List<String>> added = new java.util.LinkedHashMap<>();
+        String current = null;
+        for (String line : require("diff", "-U0", "--no-color", "--no-renames", ref + "...HEAD").split("\n")) {
+            if (line.startsWith("+++ b/")) {
+                current = line.substring(6);
+            } else if (line.startsWith("+") && !line.startsWith("+++") && current != null) {
+                added.computeIfAbsent(current, key -> new ArrayList<>()).add(line.substring(1));
+            }
+        }
+        return added;
+    }
+
     private List<Path> existing(Set<String> names) {
         List<Path> files = new ArrayList<>();
         for (String name : names) {

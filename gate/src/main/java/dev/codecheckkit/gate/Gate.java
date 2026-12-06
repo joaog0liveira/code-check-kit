@@ -13,6 +13,7 @@ import dev.codecheckkit.gate.git.GitRepo;
 import dev.codecheckkit.gate.process.CommandRunner;
 import dev.codecheckkit.gate.memory.Lesson;
 import dev.codecheckkit.gate.memory.MemoryBook;
+import dev.codecheckkit.gate.policy.PolicySource;
 import dev.codecheckkit.gate.report.SummaryWriter;
 import dev.codecheckkit.gate.rules.RuleBook;
 import java.io.IOException;
@@ -45,17 +46,25 @@ public class Gate {
     }
 
     public GateDecision check(Path projectDir, Mode mode) throws IOException {
+        return check(projectDir, mode, null);
+    }
+
+    /** Com {@code base}, a configuração e as exceções vêm dessa referência do Git, não do projeto. */
+    public GateDecision check(Path projectDir, Mode mode, String base) throws IOException {
         Path project = projectDir.toAbsolutePath().normalize();
         Path codecheck = project.resolve(".codecheck");
         requirePlainFolder(codecheck);
         requirePlainFolder(codecheck.resolve("out"));
         LocalDate today = LocalDate.now(clock);
-        Config config = Config.load(project);
-        Waivers waivers = Waivers.load(project, today);
+        PolicySource.Policy policy = base == null ? PolicySource.local(project, today)
+                : PolicySource.fromBase(project, runner, base, today);
+        Config config = policy.config();
+        Waivers waivers = policy.waivers();
         if (mode == Mode.FULL && !config.notApplicable().containsKey("regras")) {
             RuleBook.read(project); // Arquivo de regras malformado é erro de configuração, antes de qualquer análise.
         }
         List<String> notes = new ArrayList<>(MemoryBook.read(project).map(Gate::pending).orElse(List.of()));
+        notes.addAll(policy.notes());
         Images images = Images.load();
         Path out = project.resolve(".codecheck").resolve("out");
         Directories.delete(out);

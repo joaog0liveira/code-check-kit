@@ -21,7 +21,7 @@ import java.util.List;
 
 public final class Main {
 
-    private static final String USAGE = "Uso: java -jar codecheck.jar check [--modo rapido|completo] [--projeto <pasta>]";
+    private static final String USAGE = "Uso: java -jar codecheck.jar check [--modo rapido|completo] [--projeto <pasta>] [--base <ref>]";
 
     private Main() {}
 
@@ -36,6 +36,7 @@ public final class Main {
             }
             Mode mode = Mode.FULL;
             Path project = Path.of("");
+            String base = null;
             for (int i = 1; i < args.length; i += 2) {
                 if (i + 1 >= args.length) {
                     throw new ConfigException("Falta o valor de " + args[i] + ". " + USAGE);
@@ -43,6 +44,7 @@ public final class Main {
                 switch (args[i]) {
                     case "--modo" -> mode = Mode.parse(args[i + 1]);
                     case "--projeto" -> project = Path.of(args[i + 1]);
+                    case "--base" -> base = args[i + 1];
                     default -> throw new ConfigException("Opção desconhecida: " + args[i] + ". " + USAGE);
                 }
             }
@@ -54,7 +56,7 @@ public final class Main {
             Gate gate = new Gate(List.of(new GitleaksScanner(), new SemgrepScanner(), new TrivyScanner(),
                     new ProjectTestsScanner(tests), new ArchitectureScanner(tests), new QueryScanner(tests), new RulesScanner(tests)),
                     new SystemCommandRunner());
-            GateDecision decision = gate.check(project, mode);
+            GateDecision decision = gate.check(project, mode, base);
             out.println(Files.readString(project.resolve(".codecheck/out/summary.md"), StandardCharsets.UTF_8));
             return decision.exitCode();
         } catch (ConfigException e) {

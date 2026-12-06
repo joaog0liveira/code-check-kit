@@ -31,11 +31,25 @@ public record Config(Map<String, String> notApplicable, List<Suite> suites, Map<
     public static Config load(Path projectDir) {
         Path file = projectDir.resolve(".codecheck").resolve("config.json");
         if (Files.notExists(file)) {
-            return new Config(Map.of(), List.of(), Map.of(), false, DEFAULT_MAX_REPEATED, null);
+            return defaults();
         }
+        String content;
+        try {
+            content = Files.readString(file);
+        } catch (IOException e) {
+            throw new ConfigException("config.json: não foi possível ler (" + e.getMessage() + ").", e);
+        }
+        return parse(content);
+    }
+
+    public static Config defaults() {
+        return new Config(Map.of(), List.of(), Map.of(), false, DEFAULT_MAX_REPEATED, null);
+    }
+
+    public static Config parse(String content) {
         FileModel model;
         try {
-            model = JSON.readValue(file.toFile(), FileModel.class);
+            model = JSON.readValue(content, FileModel.class);
         } catch (UnrecognizedPropertyException e) {
             throw new ConfigException("config.json: chave desconhecida '" + e.getPropertyName() + "'.", e);
         } catch (IOException e) {

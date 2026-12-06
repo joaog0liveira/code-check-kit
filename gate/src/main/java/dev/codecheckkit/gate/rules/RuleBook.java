@@ -52,6 +52,11 @@ public final class RuleBook {
         return Optional.of(parse(lines));
     }
 
+    /** As regras de um texto, por exemplo o arquivo como estava em outra versão do projeto. */
+    public static List<BusinessRule> parseText(String content) {
+        return parse(content.replace("\uFEFF", "").lines().toList());
+    }
+
     private static List<BusinessRule> parse(List<String> lines) {
         List<BusinessRule> rules = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();

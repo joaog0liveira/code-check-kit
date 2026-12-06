@@ -73,6 +73,11 @@ public final class MemoryBook {
         }
     }
 
+    /** As lições de um texto, sem conferir as regras de negócio citadas. */
+    public static List<Lesson> parseText(String content) {
+        return parse(content.replace("\uFEFF", "").lines().toList());
+    }
+
     private static List<Lesson> parse(List<String> lines) {
         List<Lesson> lessons = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();
