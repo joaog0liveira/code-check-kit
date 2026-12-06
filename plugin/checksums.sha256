@@ -1,1 +1,5 @@
-# Preenchido com o SHA256SUMS da release v0.6.1 gerado no GitHub Actions.
+42d8e3e79a5a299e72b2560b4d4c6c2d0b8d58a662810238d9565649f58db23a  codecheck-x86_64-pc-windows-msvc.exe
+554d42339f5a37ebfa0b45174eb81a760ad5e57aaa03012cfdcf9fb73137116c  codecheck-x86_64-apple-darwin
+754874320cc0afbca06b345363b34dba4afa12cc571dbd5fdbf9c2db67bb356f  codecheck-x86_64-unknown-linux-musl
+b99964a309761cbc81240d1448c08469055779d0df5788039f21d7f4434e60dc  codecheck-aarch64-unknown-linux-musl
+ee0bc04612c977a98440062c2269aa6aa3b80886d72df95a05763a3f12f006ad  codecheck-aarch64-apple-darwin
