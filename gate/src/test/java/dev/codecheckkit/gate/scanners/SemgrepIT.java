@@ -15,6 +15,9 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SemgrepIT {
 
@@ -99,5 +102,50 @@ class SemgrepIT {
     void arquivoQuebradoNaoConta() throws IOException {
         write(project, "B.java", "class B { void f( { log.info(senha); st.executeQuery( \n }}} %% @@\n");
         assertThat(scan().status()).isEqualTo(Status.NOT_RUN);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            csharp     | sql-concatenado Pedidos.cs:6;sql-concatenado Pedidos.cs:7;sql-concatenado Pedidos.cs:8;sql-concatenado Pedidos.cs:9;sql-concatenado Pedidos.cs:11;dado-sensivel-em-log Pedidos.cs:16;dado-sensivel-em-log Pedidos.cs:17
+            javascript | sql-concatenado pedidos.ts:3;sql-concatenado pedidos.ts:4;sql-concatenado pedidos.ts:6;sql-concatenado pedidos.ts:7;dado-sensivel-em-log pedidos.ts:11;dado-sensivel-em-log pedidos.ts:12
+            python     | sql-concatenado pedidos.py:3;sql-concatenado pedidos.py:4;sql-concatenado pedidos.py:5;sql-concatenado pedidos.py:6;sql-concatenado pedidos.py:8;dado-sensivel-em-log pedidos.py:12;dado-sensivel-em-log pedidos.py:13
+            """)
+    void cadaLinguagemTemOsDefeitosAchados(String language, String expected) throws IOException {
+        Fixtures.copy("semgrep/" + language + "/vulneravel", project);
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isTrue();
+        assertThat(result.evidence()).containsExactlyInAnyOrder(expected.split(";"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"csharp/limpo", "javascript/limpo", "python/limpo",
+            "csharp/recente", "javascript/recente", "python/recente"})
+    void codigoCorretoERecentePassaSemAviso(String fixture) throws IOException {
+        Fixtures.copy("semgrep/" + fixture, project);
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail() + result.evidence()).isEqualTo(Status.PASSED);
+    }
+
+    @Test
+    void projetoComVariasLinguagensNaoDeixaCodigoSemAnalise() throws IOException {
+        for (String fixture : new String[] {"limpo", "csharp/limpo", "javascript/limpo", "python/limpo"}) {
+            Fixtures.copy("semgrep/" + fixture, project.resolve(fixture.replace('/', '-')));
+        }
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail() + result.evidence()).isEqualTo(Status.PASSED);
+    }
+
+    /** Limite conhecido do Semgrep fixado: o arquivo não é lido por inteiro, então o resultado não vale. */
+    @Test
+    void construtorPrimarioDeCsharpAindaNaoConta() throws IOException {
+        Fixtures.copy("semgrep/csharp/construtor-primario", project);
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.detail()).contains("Servico.cs");
     }
 }

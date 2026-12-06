@@ -1,0 +1,34 @@
+rules:
+  - id: sql-concatenado
+    languages: [csharp]
+    severity: ERROR
+    message: SQL montado com variável dentro do texto. Use parâmetros na consulta.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: $DB.$METHOD($ARG, ...)
+                  - pattern: $DB.$METHOD<$TYPE>($ARG, ...)
+                  - pattern: |
+                      var $QUERY = $ARG;
+                      ...
+                      $DB.$METHOD($QUERY, ...);
+                  - pattern: |
+                      string $QUERY = $ARG;
+                      ...
+                      $DB.$METHOD($QUERY, ...);
+              # ExecuteSql, ExecuteSqlInterpolated e FromSql transformam a interpolação em parâmetro.
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(?!ExecuteSql(Async)?$)(?!\w*Interpolated)(Query\w*|Execute\w*|FromSqlRaw|SqlQueryRaw)$
+              - focus-metavariable: $METHOD
+          - patterns:
+              - pattern-either:
+                  - pattern: new SqlCommand($ARG, ...)
+                  - pattern: new NpgsqlCommand($ARG, ...)
+                  - pattern: new MySqlCommand($ARG, ...)
+                  - pattern: $CMD.CommandText = $ARG
+              - focus-metavariable: $ARG
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?is)^(?:(?:\$@|@\$|\$)"(?=.*\b(select|insert|update|delete)\b)(?=.*(?<!\{)\{(?!\{)).*|(?=.*"[^"]*\b(select|insert|update|delete|from|where)\b)(?=.*("\s*\+\s*[A-Za-z_]|[\w)\]]\s*\+\s*[$@]*")).*)$

@@ -1,0 +1,17 @@
+rules:
+  - id: dado-sensivel-em-log
+    languages: [csharp]
+    severity: WARNING
+    message: Possível dado sensível em log. Remova ou mascare o valor.
+    patterns:
+      - pattern: $LOG.$LEVEL(..., <... $VALUE ...>, ...)
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i)^_?(log|logger)$
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(Log\w*|Trace|Debug|Information|Info|Warn|Warning|Error|Fatal|Critical|Verbose)$
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i)^(?!.*cancellation)[\w.?!]*(senha|password|token|cpf)\w*(\(\))?$
+      - focus-metavariable: $LEVEL

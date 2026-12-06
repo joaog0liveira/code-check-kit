@@ -1,0 +1,23 @@
+rules:
+  - id: sql-concatenado
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: SQL montado com variável dentro do texto. Use parâmetros na consulta.
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$METHOD($ARG, ...)
+          - pattern: |
+              const $QUERY = $ARG;
+              ...
+              $DB.$METHOD($QUERY, ...);
+          - pattern: |
+              let $QUERY = $ARG;
+              ...
+              $DB.$METHOD($QUERY, ...);
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(query|execute|exec|raw|prepare|\$queryRawUnsafe|\$executeRawUnsafe)$
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?is)^(?:`(?=.*\b(select|insert|update|delete)\b)(?=.*\$\{).*|(?=.*["'`][^"'`]*\b(select|insert|update|delete|from|where)\b)(?=.*(["'`]\s*\+\s*[A-Za-z_$]|[\w)\]]\s*\+\s*["'`])).*)$
+      - focus-metavariable: $METHOD

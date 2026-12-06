@@ -1,0 +1,17 @@
+rules:
+  - id: dado-sensivel-em-log
+    languages: [python]
+    severity: WARNING
+    message: Possível dado sensível em log. Remova ou mascare o valor.
+    patterns:
+      - pattern: $LOG.$LEVEL(..., <... $VALUE ...>, ...)
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i)^(logging|log|logger)$
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(debug|info|warning|warn|error|exception|critical)$
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i)^[\w.]*(senha|password|token|cpf)\w*(\(\))?$
+      - focus-metavariable: $LEVEL

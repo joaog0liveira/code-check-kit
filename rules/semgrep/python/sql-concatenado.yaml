@@ -1,0 +1,32 @@
+rules:
+  - id: sql-concatenado
+    languages: [python]
+    severity: ERROR
+    message: SQL montado com variável dentro do texto. Use parâmetros na consulta.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: $DB.$METHOD($ARG, ...)
+                  - pattern: |
+                      $QUERY = $ARG
+                      ...
+                      $DB.$METHOD($QUERY, ...)
+              - metavariable-regex:
+                  metavariable: $METHOD
+                  regex: ^(execute|executemany|executescript|raw|mogrify)$
+              - focus-metavariable: $METHOD
+          - patterns:
+              - pattern-either:
+                  - pattern: $FN($ARG)
+                  - pattern: |
+                      $QUERY = $ARG
+                      ...
+                      $FN($QUERY)
+              - metavariable-regex:
+                  metavariable: $FN
+                  regex: ^text$
+              - focus-metavariable: $FN
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?is)^(?:[rb]?f[rb]?["'](?=.*\b(select|insert|update|delete)\b)(?=.*(?<!\{)\{(?!\{)).*|(?=.*["'][^"']*\b(select|insert|update|delete|from|where)\b)(?=.*(["']\s*\+\s*[a-z_]|[\w)\]]\s*\+\s*f?["']|["']\s*%\s*[\w(\[{]|["']\s*\.format\()).*)$

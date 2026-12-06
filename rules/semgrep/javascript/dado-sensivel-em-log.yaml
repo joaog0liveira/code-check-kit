@@ -1,0 +1,17 @@
+rules:
+  - id: dado-sensivel-em-log
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Possível dado sensível em log. Remova ou mascare o valor.
+    patterns:
+      - pattern: $LOG.$LEVEL(..., <... $VALUE ...>, ...)
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i)^(console|log|logger)$
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(log|trace|debug|info|warn|error|fatal)$
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i)^[\w.?!]*(senha|password|token|cpf)\w*(\(\))?$
+      - focus-metavariable: $LEVEL
