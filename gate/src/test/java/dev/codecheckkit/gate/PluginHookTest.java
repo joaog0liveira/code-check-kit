@@ -95,9 +95,17 @@ class PluginHookTest {
         assertThat(run(edit("Edit", "file_path", project.resolve(relative).toString()))).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"api/.codecheck/excecoes.json", "api/.github/workflows/ci.yml", "a/b/.git/hooks/pre-commit",
+            "api/.gitleaksignore"})
+    void projetoEmSubpastaDaPastaAbertaTambemEProtegido(String relative) throws Exception {
+        assertAsks(run(edit("Edit", "file_path", project.resolve(relative).toString())));
+    }
+
     @Test
-    void arquivoForaDoProjetoPassa(@TempDir Path elsewhere) throws Exception {
-        assertThat(run(edit("Edit", "file_path", elsewhere.resolve(".codecheck/config.json").toString()))).isEmpty();
+    void arquivoForaDaPastaAbertaTambemEProtegido(@TempDir Path elsewhere) throws Exception {
+        assertAsks(run(edit("Edit", "file_path", elsewhere.resolve(".codecheck/config.json").toString())));
+        assertThat(run(edit("Edit", "file_path", elsewhere.resolve("src/Main.java").toString()))).isEmpty();
     }
 
     @Test

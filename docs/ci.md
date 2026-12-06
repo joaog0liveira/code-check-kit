@@ -13,10 +13,17 @@ proteção dos arquivos que decidem o que é verificado.
 4. As Actions estão fixadas por SHA completo, com a versão em comentário. Atualize os dois juntos.
 
 Com `--base`, o gate lê `.codecheck/config.json` e `.codecheck/excecoes.json` **da branch de destino**, não do pull
-request. Assim, um PR que afrouxa a configuração ou cria exceção não vale para si mesmo. As mudanças de política do PR
-aparecem no resumo, em "Mudanças na política", para quem revisa. Se a branch de destino ainda não tem `.codecheck`, o
-gate usa a política do PR e avisa que é a primeira adoção. Referência inexistente (clone raso, falta de `fetch-depth: 0`)
-é erro de configuração (saída 3), nunca aprovação.
+request. Assim, um PR que afrouxa a configuração ou cria exceção não vale para si mesmo.
+
+O que **não** vem da base: `regras.md`, `memoria.md`, `.codecheck/semgrep/`, `.codecheck/frozen/`, os workflows e os
+arquivos de ignorar. Um PR pode alterá-los e o gate usa a versão do PR. Para não passar despercebido, o resumo lista
+tudo isso em "Mudanças na política" (inclusive regra confirmada removida ou alterada e anotações `@MaxQueries` e
+`@PublicEndpoint` novas); quem revisa precisa olhar essa seção, e o CODEOWNERS abaixo exige o dono nesses arquivos.
+Não conferimos se um teste citado por uma regra foi esvaziado.
+
+Se a branch de destino ainda não tem `.codecheck`, o gate usa a política do PR e avisa que é a primeira adoção.
+Referência inexistente (falta de `fetch-depth: 0`) é erro de configuração (saída 3); clone raso em que a referência
+existe mas não há ancestral comum sai com 2. Nos dois casos o PR não é aprovado.
 
 ## 2. Proteção de branch e CODEOWNERS
 
@@ -26,11 +33,11 @@ O workflow sozinho **não** protege: um PR pode alterá-lo. Faça no GitHub:
 - Um `CODEOWNERS` cobrindo a política, com revisão obrigatória do dono:
 
 ```
-/.codecheck/        @dono-do-projeto
-/.github/workflows/ @dono-do-projeto
-/.gitleaksignore    @dono-do-projeto
-/.semgrepignore     @dono-do-projeto
-/.trivyignore       @dono-do-projeto
+.codecheck/         @dono-do-projeto
+.github/workflows/  @dono-do-projeto
+.gitleaksignore     @dono-do-projeto
+.semgrepignore      @dono-do-projeto
+.trivyignore        @dono-do-projeto
 ```
 
 ## 3. Exceções registradas
@@ -56,7 +63,7 @@ de ignorar escondido:
 java -jar gate/target/codecheck.jar hook instalar --projeto <pasta>
 ```
 
-Instala um hook que roda `check --modo preparados`: só segredos nos arquivos preparados (`git add`), rápido e
+Instala um hook (vale também nas worktrees do repositório, mas ali o commit é barrado com a mensagem "Pasta de worktree": nelas use `--no-verify` e deixe o CI conferir) que roda `check --modo preparados`: só segredos nos arquivos preparados (`git add`), rápido e
 sem rede. Se já existe um hook que não é deste kit, o comando recusa e explica como encadear. O hook local pode ser
 pulado com `git commit --no-verify`: ele ajuda, quem barra de verdade é o CI.
 
@@ -65,6 +72,7 @@ pulado com `git commit --no-verify`: ele ajuda, quem barra de verdade é o CI.
 O plugin traz um hook que pede a sua confirmação antes de o Claude editar `.codecheck/`, `.github/workflows/`,
 `.git/hooks/` e os arquivos `.gitleaksignore`, `.semgrepignore` e `.trivyignore`. Limites:
 
+- Cobre qualquer subpasta da pasta aberta e arquivos fora dela.
 - Edição feita por comando de shell (`sed`, redirecionamento) **não é detectada**.
 - Sem Java instalado o hook não roda e nada o substitui.
 - É uma confirmação, não uma barreira: o que garante a política é a revisão no CI.
@@ -74,7 +82,7 @@ O plugin traz um hook que pede a sua confirmação antes de o Claude editar `.co
 Sem outra pessoa para revisar, o dono do repositório aprova a própria mudança de política: a proteção de branch
 com revisão obrigatória não acrescenta nada além do próprio CI. O que ainda vale:
 
-- O gate roda na branch de destino, então o PR não afrouxa as regras para si mesmo.
+- O gate usa a configuração e as exceções da branch de destino, então o PR não afrouxa essas duas para si mesmo.
 - Mudanças de política ficam visíveis no resumo e no histórico.
 - Contas de administrador podem ignorar a proteção. Não há como o kit impedir isso.
 

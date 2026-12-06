@@ -174,6 +174,15 @@ class TestStageTest {
     }
 
     @Test
+    void violacaoComRegraSemResultadoNaoRodouEMantemAViolacaoNaEvidencia() throws IOException {
+        // Com exceção, uma violação some do resultado: o que não foi analisado não pode virar "passou".
+        patterns.add(rule("injecao-por-campo", "falhou"));
+        CheckResult result = scan().patterns();
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.detail()).contains("sem resultado", "injecao-por-campo: ex.A.b faz algo");
+    }
+
+    @Test
     void regraSemLinhaSemClassesOuIlegivelNaoRodou() throws IOException {
         patterns.add(rule("injecao-por-campo", "passou"));
         assertThat(scan().patterns().detail()).contains("instancia-com-new");

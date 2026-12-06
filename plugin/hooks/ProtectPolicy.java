@@ -42,15 +42,18 @@ public final class ProtectPolicy {
         String path = firstText(tool, "file_path", "notebook_path", "path");
         String cwd = event.get("cwd") instanceof String text ? text : null;
         String root = projectDir != null && !projectDir.isBlank() ? projectDir : cwd;
-        if (path == null || root == null) {
+        if (path == null) {
             return "code-check-kit: não consegui descobrir qual arquivo será editado, então peço confirmação por precaução.";
         }
-        List<String> relative = relative(segments(root), segments(path.startsWith("/") || path.matches("(?s)^[A-Za-z]:.*")
-                || path.startsWith("\\") ? path : root + "/" + path));
-        if (relative == null || !isPolicy(relative)) {
+        boolean absolute = path.startsWith("/") || path.startsWith("\\") || path.matches("(?s)^[A-Za-z]:.*");
+        if (!absolute && root == null) {
+            return "code-check-kit: não consegui descobrir qual arquivo será editado, então peço confirmação por precaução.";
+        }
+        List<String> segments = segments(absolute ? path : root + "/" + path);
+        if (!isPolicy(segments)) {
             return null;
         }
-        return "code-check-kit: esta edição muda a política do projeto (" + String.join("/", relative)
+        return "code-check-kit: esta edição muda a política do projeto (" + String.join("/", segments)
                 + "), que decide o que o gate verifica. Confirme só se foi você que pediu.";
     }
 
@@ -81,27 +84,33 @@ public final class ProtectPolicy {
         return segments;
     }
 
-    /** O caminho dentro do projeto, ou nulo quando está fora dele. */
-    private static List<String> relative(List<String> root, List<String> file) {
-        if (file.size() <= root.size() || !file.subList(0, root.size()).equals(root)) {
-            return null;
-        }
-        return file.subList(root.size(), file.size());
-    }
-
+    /** Vale em qualquer profundidade: o projeto pode estar numa subpasta da pasta aberta, ou fora dela. */
     private static boolean isPolicy(List<String> path) {
-        String first = path.getFirst();
-        String last = path.getLast();
-        if (first.equals(".codecheck")) {
-            return path.size() == 1 || !path.get(1).equals("out");
-        }
-        if (first.equals(".github") && path.size() > 1 && path.get(1).equals("workflows")) {
+        if (IGNORE_FILES.contains(path.getLast())) {
             return true;
         }
-        if (first.equals(".git") && path.size() > 1 && path.get(1).equals("hooks")) {
-            return true;
+        for (int i = 0; i < path.size() - 1; i++) {
+            String next = path.get(i + 1);
+            switch (path.get(i)) {
+                case ".codecheck" -> {
+                    if (!next.equals("out")) {
+                        return true;
+                    }
+                }
+                case ".github" -> {
+                    if (next.equals("workflows")) {
+                        return true;
+                    }
+                }
+                case ".git" -> {
+                    if (next.equals("hooks")) {
+                        return true;
+                    }
+                }
+                default -> { }
+            }
         }
-        return IGNORE_FILES.contains(last);
+        return path.getLast().equals(".codecheck");
     }
 
     private static String escape(String text) {

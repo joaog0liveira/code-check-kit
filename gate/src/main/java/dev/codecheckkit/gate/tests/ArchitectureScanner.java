@@ -92,9 +92,6 @@ public class ArchitectureScanner implements Scanner {
                 default -> problems.add(id + " não analisou nenhuma classe: confira os pacotes");
             }
         }
-        if (!violations.isEmpty()) {
-            return CheckResult.found(ID, true, 0, List.copyOf(violations), List.copyOf(findings));
-        }
         List<String> missing = EnumSet.allOf(RuleId.class).stream().filter(rule -> !evaluated.contains(rule))
                 .map(RuleId::id).toList();
         if (!missing.isEmpty()) {
@@ -108,7 +105,12 @@ public class ArchitectureScanner implements Scanner {
                     + ". Cada um precisa ser alcançado por uma classe de arquitetura");
         }
         if (!problems.isEmpty()) {
-            return CheckResult.notRun(ID, String.join("; ", problems) + ".");
+            // Violação liberada por exceção some do resultado: sem a análise completa, nunca "passou".
+            String seen = violations.isEmpty() ? "" : " Violações já vistas: " + String.join("; ", violations) + ".";
+            return CheckResult.notRun(ID, String.join("; ", problems) + "." + seen);
+        }
+        if (!violations.isEmpty()) {
+            return CheckResult.found(ID, true, 0, List.copyOf(violations), List.copyOf(findings));
         }
         return new CheckResult(ID, Status.PASSED, false, 0, List.of(), notes(context));
     }

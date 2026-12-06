@@ -30,6 +30,8 @@ jobs:
         env:
           KIT_SHA: "@KIT_SHA@"
         run: |
+          case "$KIT_SHA" in *[!0-9a-f]* | "") echo "KIT_SHA deve ser o SHA completo de 40 caracteres do commit do kit." >&2; exit 1;; esac
+          [ "${#KIT_SHA}" -eq 40 ] || { echo "KIT_SHA deve ter 40 caracteres." >&2; exit 1; }
           git clone --quiet https://github.com/joaog0liveira/code-check-kit.git "$RUNNER_TEMP/kit"
           git -C "$RUNNER_TEMP/kit" checkout --quiet --detach "$KIT_SHA"
           "$RUNNER_TEMP/kit/mvnw" -f "$RUNNER_TEMP/kit/pom.xml" -B -ntp -q -pl gate -am package -DskipTests
