@@ -1,6 +1,6 @@
 {
   "name": "code-check-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Verificações antes de cada entrega para projetos em várias linguagens: segredos, dependências, padrões, N+1 e regras de negócio.",
   "license": "Apache-2.0",
   "skills": [

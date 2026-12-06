@@ -3,7 +3,7 @@
 Verificações para quem vai colocar um projeto no ar: um gate decide, por código, se a entrega passa.
 
 Situação: fases 1 a 3 e etapas 5.1 e 5.2 prontas (Gitleaks, Semgrep, Trivy, padrões em sete linguagens, testes e
-regras de negócio por JUnit XML, N+1 em Java/Spring e plugin do Claude Code). CI, pre-commit, exceções e proteção da
+regras de negócio por JUnit XML, N+1 em Java/Spring, memória do projeto e plugin do Claude Code). CI, pre-commit, exceções e proteção da
 política vêm na fase 4.
 
 ## Instalar no Claude Code
@@ -17,6 +17,7 @@ política vêm na fase 4.
 - Como usar: [docs/uso.md](docs/uso.md)
 - Projetos Java/Spring: [docs/java.md](docs/java.md)
 - Outras linguagens: [docs/linguagens.md](docs/linguagens.md)
+- Memória do projeto: [docs/memoria.md](docs/memoria.md)
 - Design: [docs/superpowers/specs](docs/superpowers/specs/)
 - Plano da fase atual: [docs/superpowers/plans](docs/superpowers/plans/)
 

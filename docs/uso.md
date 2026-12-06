@@ -79,6 +79,11 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 `vcpkg`, Deno, Perl, Haskell e R (`renv`) não são analisados: o resultado é `não rodou`. Um gerenciador fora desta
 lista pode passar sem ser notado; confira no resumo e avise.
 
+## Memória do projeto
+
+O que o kit aprende sobre o projeto fica em `.codecheck/memoria.md` e pode virar regras de padrões em
+`.codecheck/semgrep/`. Veja [memoria.md](memoria.md).
+
 ## Regras de negócio
 
 Ficam em `.codecheck/regras.md` (modelo em `templates/regras.md`). Regra `confirmada` com `teste: Classe#metodo`

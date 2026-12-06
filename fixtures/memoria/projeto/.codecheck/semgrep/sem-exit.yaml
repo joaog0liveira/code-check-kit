@@ -1,0 +1,6 @@
+rules:
+  - id: sem-exit
+    languages: [java]
+    severity: ERROR
+    message: Não encerre o programa por dentro de um serviço; lance uma exceção.
+    pattern: System.exit(...)

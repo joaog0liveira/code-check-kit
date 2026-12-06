@@ -25,6 +25,7 @@ baixa o Maven e bibliotecas; a skill pede autorização antes.
 | `/code-check-kit:checar` | Rodar o gate e explicar o resultado |
 | `/code-check-kit:revisar` | Revisar o que mudou antes de entregar |
 | `/code-check-kit:auditar` | Auditar o projeto antes de publicar |
+| `/code-check-kit:aprender` | Registrar e revisar o que o kit aprendeu sobre o projeto |
 
 ## O que saber
 
