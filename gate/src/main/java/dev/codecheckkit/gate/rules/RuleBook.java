@@ -29,15 +29,8 @@ public final class RuleBook {
     private static final Pattern ITEM = Pattern.compile("\\s*- *(\\p{L}+) *:(.*)");
     private static final Pattern TEST = Pattern.compile("[\\p{L}\\p{N}_.$]+#[\\p{L}\\p{N}_$]+");
     private static final Pattern TEST_ENTRY = Pattern.compile("\\s*(?:\"([^\"]*)\"\\s*|([^,\"]*))(,|$)");
-    // Escritas que um leitor vê como título ou item, mas que não estão no formato: nunca podem ser ignoradas.
-    private static final Pattern DECORATION =
-            Pattern.compile("^(?:[\\s\\p{Z}\\u200B\\u200C\\u200D\\uFEFF>*_+#＃-]|\\d+[.)])+");
-    private static final Pattern RULE_START = Pattern.compile("(?i)R-\\d+.*");
-    private static final Pattern RULE_TITLE = Pattern.compile("(?i)R-\\d+[\\s\\p{Z}]*[—–:-].*");
-    private static final Pattern UNDERLINE = Pattern.compile("\\s*(-{3,}|=+)\\s*");
-    private static final Pattern DISGUISED_ITEM = Pattern.compile(
-            "^[\\s\\p{Z}\\u200B\\uFEFF>]*((?:[-*+•]|\\d+[.)])[\\s\\p{Z}\\u200B]*)?([*_\u0060]*)(\\p{L}+)[*_\u0060]*[\\s\\p{Z}]*:.*");
     private static final Set<String> KEYS = Set.of("situacao", "origem", "evidencia", "teste");
+    private static final Set<String> ALWAYS = Set.of("teste", "situacao");
     private static final Set<String> ORIGINS = Set.of("codigo", "documentacao", "pessoa");
 
     private RuleBook() {}
@@ -75,7 +68,7 @@ public final class RuleBook {
                 }
                 current = new Draft(heading.group(1), heading.group(2).strip());
             } else if (LOOKS_LIKE_RULE.matcher(line).matches() || line.startsWith("## ")
-                    || disguisedHeading(line, index + 1 < lines.size() ? lines.get(index + 1) : "")) {
+                    || Disguise.heading(line, index + 1 < lines.size() ? lines.get(index + 1) : "", "R")) {
                 throw new ConfigException("regras.md: título fora do formato '## R-001 — descrição': " + line.strip());
             } else if (current != null) {
                 current.read(line);
@@ -85,23 +78,6 @@ public final class RuleBook {
             rules.add(current.build());
         }
         return List.copyOf(rules);
-    }
-
-    private static boolean disguisedHeading(String line, String next) {
-        String bare = DECORATION.matcher(line).replaceFirst("");
-        return RULE_START.matcher(bare).matches() && (bare.length() < line.length()
-                || RULE_TITLE.matcher(bare).matches() || UNDERLINE.matcher(next).matches());
-    }
-
-    /** Um item de regra escrito de um jeito que a leitura estrita não pega. */
-    private static boolean disguisedItem(String line) {
-        Matcher item = DISGUISED_ITEM.matcher(line);
-        if (!item.matches()) {
-            return false;
-        }
-        String key = plain(item.group(3));
-        boolean decorated = item.group(1) != null || !item.group(2).isEmpty();
-        return key.equals("teste") || key.equals("situacao") || decorated && KEYS.contains(key);
     }
 
     private static String plain(String text) {
@@ -126,7 +102,7 @@ public final class RuleBook {
             boolean matches = item.matches();
             String key = matches ? plain(item.group(1)) : "";
             if (explaining) {
-                if (KEYS.contains(key) || disguisedItem(line)) {
+                if (KEYS.contains(key) || Disguise.item(line, KEYS, ALWAYS)) {
                     throw error("o item '" + line.strip() + "' precisa ficar junto dos outros, logo abaixo do título, "
                             + "no formato '- chave: valor'");
                 }
@@ -139,7 +115,7 @@ public final class RuleBook {
                 }
             } else if (line.isBlank()) {
                 explaining = !items.isEmpty();
-            } else if (disguisedItem(line)) {
+            } else if (Disguise.item(line, KEYS, ALWAYS)) {
                 throw error("item fora do formato '- chave: valor': " + line.strip());
             } else if (!items.isEmpty()) {
                 throw error("deixe uma linha em branco antes da explicação: " + line.strip());

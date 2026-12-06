@@ -16,7 +16,8 @@ public final class SummaryWriter {
 
     private SummaryWriter() {}
 
-    public static String render(GateDecision decision, Mode mode, String commit, ZonedDateTime when, Images images) {
+    public static String render(GateDecision decision, Mode mode, String commit, ZonedDateTime when, Images images,
+            List<String> notes) {
         StringBuilder text = new StringBuilder("# Code Check Kit\n\n");
         text.append("- Commit: ").append(commit).append('\n');
         text.append("- Data: ").append(when.truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
@@ -37,6 +38,7 @@ public final class SummaryWriter {
                         .append(" (veja o relatório)\n");
             }
         }
+        notes.forEach(note -> text.append("\n").append(note).append('\n'));
         text.append("\nRelatórios das ferramentas: .codecheck/out/\n");
         text.append("Ausência de alertas não garante que o projeto é seguro.\n");
         text.append("\n**Decisão: ").append(decisionLabel(decision.exitCode())).append("**\n");

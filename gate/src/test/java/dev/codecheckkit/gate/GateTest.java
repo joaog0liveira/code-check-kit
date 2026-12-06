@@ -157,4 +157,30 @@ class GateTest {
         write(project, ".codecheck/config.json", "{{");
         assertThat(main("check", "--projeto", project.toString())).isEqualTo(3);
     }
+
+    @Test
+    void resumoMostraLicoesEsperandoRevisao() throws IOException {
+        write(project, ".codecheck/memoria.md", "## M-001 — A\n- tipo: contexto\n- situacao: aprovada\n\n"
+                + "## M-002 — B\n- tipo: contexto\n- situacao: proposta\n\n## M-003 — C\n- tipo: decisao\n- situacao: proposta\n");
+        new Gate(List.of(passing("a", true)), runner).check(project, Mode.QUICK);
+        assertThat(project.resolve(".codecheck/out/summary.md")).content()
+                .contains("Lições esperando revisão: M-002, M-003");
+    }
+
+    @Test
+    void semLicoesPendentesOResumoNaoMenciona() throws IOException {
+        write(project, ".codecheck/memoria.md", "## M-001 — A\n- tipo: contexto\n- situacao: aprovada\n");
+        new Gate(List.of(passing("a", true)), runner).check(project, Mode.QUICK);
+        assertThat(project.resolve(".codecheck/out/summary.md")).content().doesNotContain("esperando revisão");
+    }
+
+    @Test
+    void memoriaMalformadaEhErroDeConfiguracaoNosDoisModos() throws IOException {
+        write(project, ".codecheck/memoria.md", "## M-001 — A\n- tipo: contexto\n- situacao: talvez\n");
+        for (Mode mode : Mode.values()) {
+            assertThatThrownBy(() -> new Gate(List.of(passing("a", true)), runner).check(project, mode))
+                    .isInstanceOf(ConfigException.class).hasMessageContaining("memoria.md");
+        }
+        assertThat(called).isEmpty();
+    }
 }

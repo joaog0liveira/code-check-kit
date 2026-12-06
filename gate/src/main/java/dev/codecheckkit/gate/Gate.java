@@ -10,6 +10,8 @@ import dev.codecheckkit.gate.core.ScanContext;
 import dev.codecheckkit.gate.core.Scanner;
 import dev.codecheckkit.gate.git.GitRepo;
 import dev.codecheckkit.gate.process.CommandRunner;
+import dev.codecheckkit.gate.memory.Lesson;
+import dev.codecheckkit.gate.memory.MemoryBook;
 import dev.codecheckkit.gate.report.SummaryWriter;
 import dev.codecheckkit.gate.rules.RuleBook;
 import java.io.IOException;
@@ -21,6 +23,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class Gate {
 
@@ -41,6 +44,7 @@ public class Gate {
         if (mode == Mode.FULL && !config.notApplicable().containsKey("regras")) {
             RuleBook.read(project); // Arquivo de regras malformado é erro de configuração, antes de qualquer análise.
         }
+        List<String> notes = MemoryBook.read(project).map(Gate::pending).orElse(List.of());
         Images images = Images.load();
         Path out = project.resolve(".codecheck").resolve("out");
         Directories.delete(out);
@@ -60,9 +64,16 @@ public class Gate {
         }
         GateDecision decision = GateDecision.of(results);
         Files.writeString(out.resolve("summary.md"),
-                SummaryWriter.render(decision, mode, commit(project), ZonedDateTime.now(), images),
+                SummaryWriter.render(decision, mode, commit(project), ZonedDateTime.now(), images, notes),
                 StandardCharsets.UTF_8);
         return decision;
+    }
+
+    /** Lições propostas que a pessoa ainda não revisou. */
+    private static List<String> pending(List<Lesson> lessons) {
+        String ids = lessons.stream().filter(lesson -> !lesson.approved()).map(Lesson::id)
+                .collect(Collectors.joining(", "));
+        return ids.isEmpty() ? List.of() : List.of("Lições esperando revisão: " + ids);
     }
 
     /** Um link ou junção aqui faria o gate apagar e escrever em pastas de fora do projeto. */
