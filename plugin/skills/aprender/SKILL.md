@@ -36,10 +36,10 @@ Explicação livre, depois de uma linha em branco.
 
 ## Como trabalhar
 
-1. Leia `.codecheck/memoria.md` e `.codecheck/regras.md`, se existirem. Se faltar a memória, crie-a a partir do modelo, sem sobrescrever nada.
+1. Leia `.codecheck/memoria.md` e `.codecheck/regras.md`, se existirem. Se faltar a memória, mostre o que vai criar e peça autorização antes de criar `.codecheck/memoria.md` a partir do modelo; nunca sobrescreva nada.
 2. **Contexto.** Descubra as linguagens, os frameworks, como os testes rodam e as funcionalidades principais. Proponha lições `contexto` para o que a próxima conversa precisaria saber.
 3. **Revisão.** Apresente as lições `proposta`, uma de cada vez (até cinco): aprovar, editar ou descartar. Só grave `aprovada` depois de uma resposta clara.
 4. **Lição sobre negócio.** Use a skill `code-check-kit:regras` e ligue com `virou: R-...`.
-5. **Lição sobre padrão perigoso no código.** Ofereça uma regra Semgrep em `.codecheck/semgrep/nome-da-regra.yaml`, `severity: ERROR` se o padrão nunca é aceitável e `WARNING` se só merece atenção. Mostre à pessoa o trecho que a regra pega e o trecho que ela deixa passar. Confirme com o gate rápido (`code-check-kit:checar`) num arquivo temporário do projeto, que você apaga depois: a pasta `.codecheck` não é analisada. A regra só roda depois que a lição estiver `aprovada` com `virou: padrao nome-da-regra`.
+5. **Lição sobre padrão perigoso no código.** Ofereça uma regra Semgrep em `.codecheck/semgrep/nome-da-regra.yaml`, `severity: ERROR` se o padrão nunca é aceitável e `WARNING` se só merece atenção. Grave a regra com a lição ainda como `proposta` e mostre à pessoa o trecho que a regra pega e o trecho que ela deixa passar. A regra só roda depois que a lição estiver `aprovada` com `virou: padrao nome-da-regra`, e quem aprova é a pessoa. Depois de aprovada, rode o gate rápido (`code-check-kit:checar`) num arquivo temporário do projeto, que você apaga depois (a pasta `.codecheck` não é analisada), para confirmar que o achado `projeto:nome-da-regra` aparece.
 6. **Revisão do que já existe.** Confira se a `evidencia` ainda existe e se a lição ainda é verdade; proponha atualizar ou descartar o que ficou velho.
 7. Termine dizendo quantas lições foram aprovadas, quantas esperam revisão e o que cada uma passou a verificar.

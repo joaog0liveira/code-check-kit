@@ -19,12 +19,12 @@ class ProjectPatternsTest {
 
     private static final String KIT = "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"/src/A.java\"]}}";
     private static final String OWN_HIT = "{\"results\":[{\"check_id\":\"projeto-rules.%s\",\"path\":\"/src/A.java\","
-            + "\"start\":{\"line\":3},\"extra\":{\"severity\":\"%s\"}}],\"errors\":[],\"paths\":{\"scanned\":[]}}";
+            + "\"start\":{\"line\":3},\"extra\":{\"severity\":\"%s\"}}],\"errors\":[],\"paths\":{\"scanned\":[\"/src/A.java\"]}}";
 
     @TempDir
     Path project;
 
-    private String own = "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[]}}";
+    private String own = "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"/src/A.java\"]}}";
     private int ownExit = 0;
     private final FakeRunner runner = new FakeRunner(command -> {
         boolean mine = command.contains("/projeto-rules");
@@ -65,6 +65,50 @@ class ProjectPatternsTest {
                 .anyMatch(part -> part.contains("target=/src,readonly"));
         assertThat(command).doesNotContain("--autofix");
         assertThat(project.resolve(".codecheck/out/regras-projeto/sem-sleep.yaml")).exists();
+    }
+
+    @Test
+    void severidadesMaisAltasDoSemgrepTambemBarram() throws IOException {
+        memory(lesson("M-001", "aprovada", "padrao sem-sleep"));
+        write(project, ".codecheck/semgrep/sem-sleep.yaml", "rules: []");
+        ownExit = 1;
+        for (String severity : new String[] {"HIGH", "CRITICAL", "ERROR"}) {
+            own = OWN_HIT.formatted("sem-sleep", severity);
+            assertThat(scan().blocking()).as(severity).isTrue();
+        }
+        own = OWN_HIT.formatted("sem-sleep", "INFO");
+        assertThat(scan().blocking()).isFalse();
+    }
+
+    @Test
+    void regraDoProjetoQueNaoAnalisouNadaAvisa() throws IOException {
+        memory(lesson("M-001", "aprovada", "padrao vazia"));
+        write(project, ".codecheck/semgrep/vazia.yaml", "rules: []");
+        own = "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[]}}";
+        CheckResult result = scan();
+        assertThat(result.status()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).containsExactly(
+                "as regras do projeto não analisaram nenhum arquivo: confira a linguagem e o padrão delas");
+    }
+
+    @Test
+    void execucaoDoProjetoQuebradaMantemOResultadoDoKit() throws IOException {
+        memory(lesson("M-001", "aprovada", "padrao quebrada"));
+        write(project, ".codecheck/semgrep/quebrada.yaml", "rules: []");
+        ownExit = 2;
+        runner.commands.clear();
+        CheckResult result = new SemgrepScanner().run(Contexts.of(project, new FakeRunner(command -> {
+            boolean mine = command.contains("/projeto-rules");
+            Files.writeString(project.resolve(".codecheck/out/" + (mine ? "semgrep-projeto.json" : "semgrep.json")),
+                    mine ? own : "{\"results\":[{\"check_id\":\"rules.sql-concatenado\",\"path\":\"/src/A.java\","
+                            + "\"start\":{\"line\":4},\"extra\":{\"severity\":\"ERROR\"}}],\"errors\":[],"
+                            + "\"paths\":{\"scanned\":[\"/src/A.java\"]}}");
+            return exit(mine ? 2 : 1, "", "");
+        })));
+        assertThat(result.status()).isEqualTo(Status.NOT_RUN);
+        assertThat(result.evidence()).containsExactly("sql-concatenado A.java:4");
+        assertThat(result.detail()).startsWith("Regras do projeto:");
     }
 
     @Test

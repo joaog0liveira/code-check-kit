@@ -72,6 +72,19 @@ class PluginSkillsTest {
     }
 
     @Test
+    void aSkillAprenderNaoSeAutoAprovaNemCriaArquivoSemPedir() throws IOException {
+        assertThat(skill("aprender")).contains("peça autorização antes de criar",
+                "Grave a regra com a lição ainda como `proposta`", "Depois de aprovada, rode o gate rápido");
+        assertThat(skill("aprender")).doesNotContain("Confirme com o gate rápido");
+    }
+
+    @Test
+    void aChecagemNaoAlteraMemoriaNemPadroesDoProjeto() throws IOException {
+        assertThat(skill("checar")).contains("`.codecheck/memoria.md`", "`.codecheck/semgrep/`");
+        assertThat(skill("revisar")).contains("exceto registrar lições, depois dela e com a concordância da pessoa");
+    }
+
+    @Test
     void osModelosSaoLidosPeloGate(@TempDir Path project) throws IOException {
         Files.createDirectories(project.resolve(".codecheck"));
         Files.copy(ROOT.resolve("templates/config.json"), project.resolve(".codecheck/config.json"));

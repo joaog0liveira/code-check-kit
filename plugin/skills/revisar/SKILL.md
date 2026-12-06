@@ -14,7 +14,7 @@ description: Revisa o diff antes de uma entrega, procurando falhas de autorizaç
 - Ao terminar, se aprendeu algo que a próxima conversa precisaria saber, ofereça no máximo três lições novas como `proposta` (skill `code-check-kit:aprender`). Só grave com a concordância da pessoa e nunca aprove sozinho.
 - Avise, no começo, que a revisão envia código ao Claude.
 - Sua revisão só avisa: ela não aprova nem barra a entrega. Quem decide é o gate (`code-check-kit:checar`).
-- Não altere arquivos durante a revisão.
+- Não altere arquivos durante a revisão, exceto registrar lições, depois dela e com a concordância da pessoa.
 
 ## O que ler
 

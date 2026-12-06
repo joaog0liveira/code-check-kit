@@ -47,6 +47,12 @@ class RuleBookTest {
     }
 
     @Test
+    void itemAntesDoPrimeiroTituloEhErro() {
+        assertRejected("Regra R-001: preço\n- situacao: confirmada\n- teste: A#b\n", "antes do primeiro título");
+        assertRejected("situacao: confirmada\n", "antes do primeiro título");
+    }
+
+    @Test
     void semArquivoDevolveVazio() {
         assertThat(RuleBook.read(project)).isEmpty();
     }

@@ -27,6 +27,8 @@ public class SemgrepScanner implements Scanner {
             Set.of("PartialParsing", "Syntax error", "Lexical error", "Timeout");
     private static final Set<String> OTHER_LANGUAGES =
             Set.of("cs", "js", "jsx", "mjs", "cjs", "ts", "tsx", "py", "go", "php");
+    /** Severidades que barram; as mais novas do Semgrep (HIGH e CRITICAL) valem como ERROR. */
+    private static final Set<String> BLOCKING = Set.of("ERROR", "HIGH", "CRITICAL");
     private static final String SCOPE =
             "Analisado só com as regras do kit: SQL concatenado e dado sensível em log.";
 
@@ -58,7 +60,13 @@ public class SemgrepScanner implements Scanner {
         if (project.directory() != null) {
             Scan own = scan(context, project.directory(), "/projeto-rules", "semgrep-projeto.json", "projeto:", false);
             if (own.failure() != null) {
-                return CheckResult.notRun(ID, "Regras do projeto: " + own.failure().detail());
+                // O resultado do kit continua visível: uma regra quebrada do projeto não pode escondê-lo.
+                List<String> seen = new ArrayList<>(blocking);
+                seen.addAll(warnings);
+                return new CheckResult(ID, Status.NOT_RUN, true, 0, seen, "Regras do projeto: " + own.failure().detail());
+            }
+            if (own.scanned().isEmpty()) {
+                warnings.add("as regras do projeto não analisaram nenhum arquivo: confira a linguagem e o padrão delas");
             }
             blocking.addAll(own.blocking());
             warnings.addAll(own.warnings());
@@ -140,7 +148,7 @@ public class SemgrepScanner implements Scanner {
             String rule = result.path("check_id").asText("regra");
             String line = prefix + rule.substring(rule.lastIndexOf('.') + 1) + " "
                     + Reports.relative(result.path("path").asText("?")) + ":" + result.path("start").path("line").asInt();
-            (result.path("extra").path("severity").asText().equals("ERROR") ? blocking : warnings).add(line);
+            (BLOCKING.contains(result.path("extra").path("severity").asText()) ? blocking : warnings).add(line);
         }
         unread.forEach(path -> warnings.add("não lido por inteiro pelo Semgrep: " + path));
         return new Scan(null, blocking, warnings, scanned);

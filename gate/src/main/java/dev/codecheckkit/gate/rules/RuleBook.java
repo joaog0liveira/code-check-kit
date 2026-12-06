@@ -72,12 +72,21 @@ public final class RuleBook {
                 throw new ConfigException("regras.md: título fora do formato '## R-001 — descrição': " + line.strip());
             } else if (current != null) {
                 current.read(line);
+            } else if (looksLikeItem(line)) {
+                throw new ConfigException("regras.md: item antes do primeiro título '## R-001 — descrição': "
+                        + line.strip());
             }
         }
         if (current != null) {
             rules.add(current.build());
         }
         return List.copyOf(rules);
+    }
+
+    /** Um item solto, antes de qualquer título, seria ignorado em silêncio. */
+    private static boolean looksLikeItem(String line) {
+        Matcher item = ITEM.matcher(line);
+        return item.matches() && KEYS.contains(plain(item.group(1))) || Disguise.item(line, KEYS, ALWAYS);
     }
 
     private static String plain(String text) {

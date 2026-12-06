@@ -93,12 +93,21 @@ public final class MemoryBook {
                 throw new ConfigException("memoria.md: título fora do formato '## M-001 — descrição': " + line.strip());
             } else if (current != null) {
                 current.read(line);
+            } else if (looksLikeItem(line)) {
+                throw new ConfigException("memoria.md: item antes do primeiro título '## M-001 — descrição': "
+                        + line.strip());
             }
         }
         if (current != null) {
             lessons.add(current.build());
         }
         return List.copyOf(lessons);
+    }
+
+    /** Um item solto, antes de qualquer título, seria ignorado em silêncio. */
+    private static boolean looksLikeItem(String line) {
+        Matcher item = ITEM.matcher(line);
+        return item.matches() && KEYS.contains(Disguise.plain(item.group(1))) || Disguise.item(line, KEYS, ALWAYS);
     }
 
     /** Uma lição enquanto é lida: primeiro o bloco de itens, depois a explicação livre. */

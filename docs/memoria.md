@@ -38,9 +38,11 @@ O formato é estrito: título ou item que o programa não consiga ler é erro de
 - roda a regra **à parte** das do kit; ela só acrescenta e nunca substitui, desliga ou rebaixa uma regra do kit;
 - só a roda se a lição estiver `aprovada`; arquivo sem lição aprovada aparece como aviso e não roda;
 - trata como `não rodou` uma regra citada que sumiu, que é um link ou que está quebrada, para a proteção não desaparecer sem ninguém ver;
-- roda sem rede e sem alterar o projeto (a correção automática `fix` é ignorada).
+- roda sem rede e sem alterar o projeto (a correção automática `fix` é ignorada);
+- avisa se as regras do projeto não analisarem nenhum arquivo (por exemplo, uma regra de Python num projeto só de Java);
+- se a execução das regras do projeto falhar, o resultado é `não rodou`, mas os achados do kit continuam no resumo.
 
-Evidências aparecem como `projeto:sem-exit src/Servico.java:3`. `severity: ERROR` barra; as outras só avisam.
+Evidências aparecem como `projeto:nome-da-regra src/Servico.java:3`, com o `id` da regra, que deve ser igual ao nome do arquivo. Um arquivo pode ter várias regras, e aprovar a lição aprova todas. `severity: ERROR`, `HIGH` ou `CRITICAL` barra; as outras só avisam.
 
 Exemplo completo em [fixtures/memoria](../fixtures/memoria/projeto).
 

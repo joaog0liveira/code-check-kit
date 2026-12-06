@@ -115,6 +115,17 @@ class MemoryBookTest {
         assertRejected(content, "título fora do formato");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Lição M-001: sem exit\n- tipo: defeito\n- situacao: aprovada\n",
+            "**Lição M-001 — sem exit**\n- situacao: aprovada\n- virou: padrao x\n",
+            "<h2>M-001 — sem exit</h2>\n- tipo: defeito\n- situacao: aprovada\n",
+            "Texto\n\n* **situacao**: aprovada\n",
+            "situacao: aprovada\n"})
+    void itemAntesDoPrimeiroTituloEhErro(String content) {
+        assertRejected(content, "antes do primeiro título");
+    }
+
     @Test
     void identificadorRepetidoEhErro() {
         assertRejected(lesson("- tipo: defeito\n- situacao: proposta\n\n") + lesson("- tipo: defeito\n- situacao: proposta\n"),
