@@ -20,6 +20,7 @@ rules:
           - patterns:
               - pattern: mysqli_query($CONNECTION, $ARG, ...)
               - focus-metavariable: $ARG
+      # Constante em MAIÚSCULAS e lista de marcadores (placeholders) não contam como variável.
       - metavariable-regex:
           metavariable: $ARG
-          regex: (?is)^(?:"(?=[^"]*\b(select|insert|update|delete)\b)(?=[^"]*(\$[a-z_]|\{\$)).*|(?=.*["'][^"']*\b(select|insert|update|delete|from|where)\b)(?=.*(["']\s*\.\s*\$|\$\w+(\[[^\]]*\]|->\w+)*\s*\.\s*["'])).*)$
+          regex: (?is)^(?:"(?=[^"]*\b(select|insert|update|delete)\b)(?=[^"]*\$(?!wpdb->|\w*placeholder)[a-z_{]).*|(?=.*["'][^"']*\b(select|insert|update|delete|from|where)\b)(?=.*(["']\s*\.\s*\$(?!wpdb->|\w*placeholder)|\$(?!wpdb->|\w*placeholder)\w+(\[[^\]]*\]|->\w+)*\s*\.\s*["'])).*)$

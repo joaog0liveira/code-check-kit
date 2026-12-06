@@ -120,15 +120,15 @@ public class RulesScanner implements Scanner {
     }
 
     private static boolean matches(TestRef wanted, TestCaseResult actual) {
-        // "*" é uma falha da classe inteira: vale para qualquer método dela.
+        // "*" com falha é a classe inteira quebrada: vale para qualquer método. Sem falha, não prova nada.
         if (!sameType(wanted.type(), actual.type())) {
             return false;
         }
-        if (actual.name().equals("*") || actual.name().equals(wanted.name())) {
+        if (actual.name().equals("*") ? actual.status().equals("falhou") : actual.name().equals(wanted.name())) {
             return true;
         }
         // Casos parametrizados: "metodo(int)[1]" ou "metodo[x]".
-        return !wanted.literal() && actual.name().replaceFirst("\\s*[(\\[].*$", "").equals(wanted.name());
+        return !wanted.literal() && actual.name().replaceFirst("[(\\[].*$", "").equals(wanted.name());
     }
 
     /** A classe pode ser citada sem o pacote ou a pasta; classes internas aceitam ponto ou cifrão. */

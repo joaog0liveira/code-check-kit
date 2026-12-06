@@ -57,7 +57,9 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
   resultado é `não rodou`: baixe as dependências antes com `mvn dependency:resolve`.
 - Dependências: veja a tabela abaixo. O que não puder ser analisado deixa o Trivy como `não rodou`.
 - Há regras de padrões para Java, C#, JavaScript, TypeScript, Python, Go e PHP. O resto aparece como aviso "código não
-  analisado".
+  analisado". Arquivos `*.min.js` ficam de fora.
+- Um arquivo que o Semgrep não leia por inteiro, em qualquer dessas linguagens, deixa a verificação `semgrep`
+  inteira como `não rodou`.
 - Ausência de alertas não garante que o projeto é seguro.
 
 ## Dependências por linguagem

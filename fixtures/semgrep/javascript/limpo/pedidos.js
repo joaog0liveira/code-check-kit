@@ -13,3 +13,12 @@ export function entrar(usuario) {
   console.log("entrada de " + usuario);
   logger.info("senha alterada");
 }
+
+const TABLE = "pedido";
+
+export async function listar(db, ids) {
+  const placeholders = ids.map(() => "?").join(",");
+  await db.query(`select * from pedido where id in (${placeholders})`, ids);
+  await db.query(`select * from ${TABLE} where id = ?`, ids);
+  await db.query("select * from " + TABLE + " where id = ?", ids);
+}

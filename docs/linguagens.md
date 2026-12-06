@@ -67,6 +67,12 @@ não aparecer, o resumo mostra nomes que existem na mesma classe.
 
 ## Limites
 
-- C#: o Semgrep usado não lê por inteiro o construtor primário (`class Servico(IDb db)`), e a verificação de padrões
-  fica `não rodou`. Registros (`record`) são lidos normalmente.
+- Um arquivo que o Semgrep não leia por inteiro, ou que estoure o tempo (um pacote JavaScript grande e gerado, por
+  exemplo), deixa a verificação `semgrep` inteira como `não rodou`, inclusive o Java. Arquivos `*.min.js` ficam de
+  fora; pastas geradas devem estar no `.gitignore`.
+- C#: o Semgrep usado não lê por inteiro o construtor primário (`class Servico(IDb db)`), `ref readonly` em
+  parâmetros, `using` com apelido para tupla, `$$"""..."""` e padrões de lista com `var`. Pode haver outras
+  construções. Registros (`record`) são lidos normalmente.
+- `sql-concatenado` não considera variável uma constante em MAIÚSCULAS, um nome com `placeholders` nem `$wpdb->`.
+  Constante com outro estilo de nome (como `Tabela` em C#) ainda barra.
 - As regras de padrões são duas. Não substituem analisadores da própria linguagem.

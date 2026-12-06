@@ -82,6 +82,19 @@ class RulesReportsTest {
     }
 
     @Test
+    void casoSemNomeQuePassouNaoProvaNada() throws IOException {
+        assertBars(rule("a.B#soma", passed("a.B", "")), "não rodou");
+        assertBars(rule("a.B#soma", "<testcase classname='a.B' name=''><skipped/></testcase>", passed("a.C", "outro")),
+                "não rodou");
+    }
+
+    @Test
+    void outroTesteComSufixoSeparadoNaoProva() throws IOException {
+        assertBars(rule("a.B#calcula", passed("a.B", "calcula (cenário antigo)")), "não rodou");
+        assertBars(rule("a.B#calcula", passed("a.B", "calcula [antigo]")), "não rodou");
+    }
+
+    @Test
     void falhaDaClasseInteiraValeParaOMetodo() throws IOException {
         assertBars(rule("a.B#soma", passed("a.B", "soma"), failed("a.B", "")), "falhou");
     }

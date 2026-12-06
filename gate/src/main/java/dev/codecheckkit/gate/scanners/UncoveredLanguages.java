@@ -38,7 +38,7 @@ final class UncoveredLanguages {
             }
         }
         return unseen.entrySet().stream()
-                .map(entry -> "código não analisado, o kit não tem regras para " + entry.getKey() + ": "
+                .map(entry -> "código não analisado pelo kit, em " + entry.getKey() + ": "
                         + entry.getValue() + " arquivo(s)")
                 .toList();
     }

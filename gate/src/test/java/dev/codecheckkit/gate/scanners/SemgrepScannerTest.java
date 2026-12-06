@@ -74,8 +74,8 @@ class SemgrepScannerTest {
         assertThat(result.status()).isEqualTo(Status.FOUND);
         assertThat(result.blocking()).isFalse();
         assertThat(result.evidence()).containsExactly(
-                "código não analisado, o kit não tem regras para C#: 2 arquivo(s)",
-                "código não analisado, o kit não tem regras para TypeScript: 1 arquivo(s)");
+                "código não analisado pelo kit, em C#: 2 arquivo(s)",
+                "código não analisado pelo kit, em TypeScript: 1 arquivo(s)");
     }
 
     @Test

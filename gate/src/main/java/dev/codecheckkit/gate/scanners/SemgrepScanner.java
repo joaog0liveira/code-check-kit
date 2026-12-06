@@ -48,6 +48,8 @@ public class SemgrepScanner implements Scanner {
                 .args("semgrep", "scan", "--config", "/rules", "--metrics=off", "--disable-version-check",
                         "--disable-nosem", "--x-ignore-semgrepignore-files", "--max-target-bytes", "0",
                         "--error", "--exclude", ".codecheck",
+                        // Código minificado é gerado e costuma travar a análise; ele aparece como não analisado.
+                        "--exclude", "*.min.js",
                         "--json", "--output", "/out/semgrep.json", "/src")
                 .build(), Duration.ofMinutes(15));
         if (outcome.timedOut()) {

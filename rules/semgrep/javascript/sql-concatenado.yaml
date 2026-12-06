@@ -17,7 +17,8 @@ rules:
       - metavariable-regex:
           metavariable: $METHOD
           regex: ^(query|execute|exec|raw|prepare|\$queryRawUnsafe|\$executeRawUnsafe)$
+      # Constante em MAIÚSCULAS e lista de marcadores (placeholders) não contam como variável.
       - metavariable-regex:
           metavariable: $ARG
-          regex: (?is)^(?:`(?=.*\b(select|insert|update|delete)\b)(?=.*\$\{).*|(?=.*["'`][^"'`]*\b(select|insert|update|delete|from|where)\b)(?=.*(["'`]\s*\+\s*[A-Za-z_$]|[\w)\]]\s*\+\s*["'`])).*)$
+          regex: (?is)^(?:`(?=.*\b(select|insert|update|delete)\b)(?=.*\$\{(?!\s*(?:(?-i:[A-Z][A-Z0-9_]+)|\w*placeholders?\w*)\s*\})).*|(?=.*["'`][^"'`]*\b(select|insert|update|delete|from|where)\b)(?=.*(["'`]\s*\+\s*(?!(?:(?-i:[A-Z][A-Z0-9_]+)|\w*placeholders?\w*)\b)[A-Za-z_$]|(?:\b(?!(?:(?-i:[A-Z][A-Z0-9_]+)|\w*placeholders?\w*)\b)\w+|[)\]])\s*\+\s*["'`])).*)$
       - focus-metavariable: $METHOD

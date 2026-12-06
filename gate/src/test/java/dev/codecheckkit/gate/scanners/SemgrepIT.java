@@ -106,7 +106,7 @@ class SemgrepIT {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            csharp     | sql-concatenado Pedidos.cs:6;sql-concatenado Pedidos.cs:7;sql-concatenado Pedidos.cs:8;sql-concatenado Pedidos.cs:9;sql-concatenado Pedidos.cs:11;dado-sensivel-em-log Pedidos.cs:16;dado-sensivel-em-log Pedidos.cs:17
+            csharp     | sql-concatenado Pedidos.cs:6;sql-concatenado Pedidos.cs:7;sql-concatenado Pedidos.cs:8;sql-concatenado Pedidos.cs:9;sql-concatenado Pedidos.cs:11;dado-sensivel-em-log Pedidos.cs:16;dado-sensivel-em-log Pedidos.cs:17;sql-concatenado Comandos.cs:7;sql-concatenado Comandos.cs:13;sql-concatenado Comandos.cs:19
             javascript | sql-concatenado pedidos.ts:3;sql-concatenado pedidos.ts:4;sql-concatenado pedidos.ts:6;sql-concatenado pedidos.ts:7;dado-sensivel-em-log pedidos.ts:11;dado-sensivel-em-log pedidos.ts:12
             go         | sql-concatenado pedidos.go:5;sql-concatenado pedidos.go:6;sql-concatenado pedidos.go:8;dado-sensivel-em-log pedidos.go:12;dado-sensivel-em-log pedidos.go:13
             php        | sql-concatenado pedidos.php:4;sql-concatenado pedidos.php:5;sql-concatenado pedidos.php:6;sql-concatenado pedidos.php:8;sql-concatenado pedidos.php:9;dado-sensivel-em-log pedidos.php:13;dado-sensivel-em-log pedidos.php:14
@@ -150,5 +150,17 @@ class SemgrepIT {
         CheckResult result = scan();
         assertThat(result.status()).isEqualTo(Status.NOT_RUN);
         assertThat(result.detail()).contains("Servico.cs");
+    }
+
+    @Test
+    void arquivoMinificadoFicaDeForaEAparece() throws IOException {
+        Fixtures.copy("semgrep/limpo", project);
+        write(project, "web/vendor.min.js", "!function(){%%% @@@ nao e javascript }}}");
+        commitAll(project);
+        CheckResult result = scan();
+        assertThat(result.status()).as(result.detail()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).containsExactly(
+                "código não analisado pelo kit, em JavaScript: 1 arquivo(s)");
     }
 }

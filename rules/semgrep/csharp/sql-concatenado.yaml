@@ -17,6 +17,14 @@ rules:
                       string $QUERY = $ARG;
                       ...
                       $DB.$METHOD($QUERY, ...);
+                  - pattern: |
+                      var $QUERY = $ARG;
+                      ...
+                      $DB.$METHOD<$TYPE>($QUERY, ...);
+                  - pattern: |
+                      string $QUERY = $ARG;
+                      ...
+                      $DB.$METHOD<$TYPE>($QUERY, ...);
               # ExecuteSql, ExecuteSqlInterpolated e FromSql transformam a interpolação em parâmetro.
               - metavariable-regex:
                   metavariable: $METHOD
@@ -29,6 +37,33 @@ rules:
                   - pattern: new MySqlCommand($ARG, ...)
                   - pattern: $CMD.CommandText = $ARG
               - focus-metavariable: $ARG
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      var $QUERY = $ARG;
+                      ...
+                      new $CLASS($QUERY, ...)
+                  - pattern: |
+                      string $QUERY = $ARG;
+                      ...
+                      new $CLASS($QUERY, ...)
+              - metavariable-regex:
+                  metavariable: $CLASS
+                  regex: ^(Sql|Npgsql|MySql|Sqlite|Oracle)Command$
+              - focus-metavariable: $CLASS
+          - patterns:
+              - pattern-either:
+                  - pattern: |
+                      var $QUERY = $ARG;
+                      ...
+                      $CMD.CommandText = $QUERY;
+                  - pattern: |
+                      string $QUERY = $ARG;
+                      ...
+                      $CMD.CommandText = $QUERY;
+              - focus-metavariable: $CMD
+      # O Semgrep às vezes corta o fecho do texto interpolado; por isso o fim do texto também fecha a chave.
+      # Constante em MAIÚSCULAS e lista de marcadores (placeholders) não contam como variável.
       - metavariable-regex:
           metavariable: $ARG
-          regex: (?is)^(?:(?:\$@|@\$|\$)"(?=.*\b(select|insert|update|delete)\b)(?=.*(?<!\{)\{(?!\{)).*|(?=.*"[^"]*\b(select|insert|update|delete|from|where)\b)(?=.*("\s*\+\s*[A-Za-z_]|[\w)\]]\s*\+\s*[$@]*")).*)$
+          regex: (?is)^(?:(?:\$@|@\$|\$)"(?=.*\b(select|insert|update|delete)\b)(?=.*(?<!\{)\{(?!\{|\s*(?:(?-i:[A-Z][A-Z0-9_]+)|\w*placeholders?\w*)\s*(\}|$))).*|(?=.*"[^"]*\b(select|insert|update|delete|from|where)\b)(?=.*("\s*\+\s*(?!(?:(?-i:[A-Z][A-Z0-9_]+)|\w*placeholders?\w*)\b)[A-Za-z_]|(?:\b(?!(?:(?-i:[A-Z][A-Z0-9_]+)|\w*placeholders?\w*)\b)\w+|[)\]])\s*\+\s*[$@]*")).*)$
