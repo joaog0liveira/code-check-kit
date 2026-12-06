@@ -32,13 +32,14 @@ fn release_tem_cinco_alvos_e_actions_por_sha() {
 #[test]
 fn publicacao_indica_o_repositorio_e_exige_tag_existente() {
     let workflow = text(".github/workflows/release.yml");
+    assert!(workflow.contains("workflow_dispatch:"));
+    assert!(!workflow.contains("\n  push:"));
     let (_, publish) = workflow.split_once("\n  publish:").expect("job publish ausente");
-    let command = publish
-        .lines()
-        .find(|line| line.trim_start().starts_with("gh release create "))
-        .expect("comando de publicação ausente");
-    assert!(command.contains("--repo \"${GITHUB_REPOSITORY}\""));
-    assert!(command.contains("--verify-tag"));
+    let (checks, command) = publish.split_once("gh release edit ").expect("comando de publicação ausente");
+    assert!(checks.contains("refs/tags/$RELEASE_TAG^{commit}"));
+    assert!(checks.contains("cmp SHA256SUMS"));
+    assert!(checks.contains("sha256sum --check --strict SHA256SUMS"));
+    assert!(command.contains("--repo \"$GITHUB_REPOSITORY\" --draft=false --verify-tag"));
 }
 
 #[test]
@@ -50,7 +51,12 @@ fn skill_e_modelo_de_ci_conferem_o_hash_do_plugin() {
         assert!(document.contains("Sem binário conferido para esta plataforma"));
         assert!(!document.contains("codecheck.jar"));
     }
-    assert!(text(".claude-plugin/plugin.json").contains("\"version\": \"0.6.0\""));
+    let plugin: serde_json::Value = serde_json::from_str(&text(".claude-plugin/plugin.json")).unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(plugin["version"].as_str(), Some(version));
+    let tag = format!("KIT_TAG: v{version}");
+    assert!(template.lines().any(|line| line.trim() == tag));
+    assert!(skill.contains("campo `version` de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`"));
 }
 
 #[test]

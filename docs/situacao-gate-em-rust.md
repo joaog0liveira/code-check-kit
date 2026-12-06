@@ -15,7 +15,7 @@ Etapas 0 a 5, no crate `gate-rs/`:
 
 ## Etapa 6 — distribuição
 
-- `.github/workflows/release.yml` compila cinco alvos. O job `publish` passa o repositório explicitamente ao `gh release create` e exige que a tag já exista no remoto.
+- `.github/workflows/release.yml` compila cinco alvos. A preparação cria um rascunho no repositório do kit. A publicação exige a tag com os hashes no remoto.
 - `plugin/skills/configurar/SKILL.md` e `templates/github-workflow.yml` só instalam o binário se a linha existir em `plugin/checksums.sha256`. Sem a linha, param com `Sem binário conferido para esta plataforma`.
 - O hook do plugin chama `${CLAUDE_PLUGIN_ROOT}/bin/codecheck.exe` com o argumento `hook-plugin`. As skills `configurar` e `checar` usam o mesmo caminho no Windows, no Linux e no macOS.
 - Os builds originais passaram nos cinco alvos. O job `publish` falhou porque `gh release create` precisava identificar o repositório. [Execução original](https://github.com/joaog0liveira/code-check-kit/actions/runs/47678849318)
@@ -27,3 +27,10 @@ Etapas 0 a 5, no crate `gate-rs/`:
 
 - O merge `1eb6c6f` removeu `gate/` e `tools/comparar.sh`. O `pom` mantém as bibliotecas `java/code-check-annotations` e `java/code-check-test`. [PR #1](https://github.com/joaog0liveira/code-check-kit/pull/1)
 - O README e os guias descrevem o binário `codecheck`. O plugin está na versão `0.6.0`.
+
+## Preparar e publicar uma nova versão
+
+1. Antes de compilar, alinhe a versão em `gate-rs/Cargo.toml`, `gate-rs/Cargo.lock` e `.claude-plugin/plugin.json`. Atualize `KIT_TAG` em `templates/github-workflow.yml` e as referências à versão em `docs/ci.md` e `docs/uso.md`. Coloque o código da versão em `master` com a autorização do João.
+2. No Actions, execute o workflow **release** em `master` com a tag da versão (`vX.Y.Z`) e a fase `preparar`. O workflow compila os cinco alvos e anexa os binários e `SHA256SUMS` a um rascunho vinculado ao commit do build.
+3. Baixe `SHA256SUMS` do rascunho e copie o arquivo para `plugin/checksums.sha256`. Com autorização, publique um commit contendo só essa alteração sobre o commit do build e envie a tag da versão apontando para ele. O workflow exige que os demais arquivos da tag correspondam aos do build.
+4. Com autorização, execute **release** de novo com a mesma tag e a fase `publicar`. O workflow confere o manifesto da tag e os cinco binários do rascunho antes de publicar os mesmos arquivos. Depois, confira os arquivos e o `SHA256SUMS` na release publicada.

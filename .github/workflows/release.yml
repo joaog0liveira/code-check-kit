@@ -1,12 +1,14 @@
 name: release
 
 on:
-  push:
-    tags: ["v*", "!v0.6.0"]
   workflow_dispatch:
     inputs:
+      tag:
+        description: Tag da versão do gate, no formato vX.Y.Z
+        required: true
+        type: string
       phase:
-        description: Fase da recuperação da release v0.6.0
+        description: Fase da release
         required: true
         type: choice
         options:
@@ -14,11 +16,60 @@ on:
           - publicar
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+  RELEASE_ASSETS: |
+    codecheck-aarch64-apple-darwin
+    codecheck-aarch64-unknown-linux-musl
+    codecheck-x86_64-apple-darwin
+    codecheck-x86_64-pc-windows-msvc.exe
+    codecheck-x86_64-unknown-linux-musl
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir a tag solicitada
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/master || ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Use a branch master e uma tag no formato vX.Y.Z." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.phase == 'preparar'
+        with:
+          persist-credentials: false
+
+      - name: Conferir a versão e a disponibilidade da tag
+        if: inputs.phase == 'preparar'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er '.version' .claude-plugin/plugin.json)
+          crate=$(python3 -c 'import tomllib; print(tomllib.loads(open("gate-rs/Cargo.toml").read())["package"]["version"])')
+          template_tag=$(awk '$1 == "KIT_TAG:" { print $2 }' templates/github-workflow.yml)
+          if [[ "$RELEASE_TAG" != "v$version" || "$crate" != "$version" || "$template_tag" != "$RELEASE_TAG" ]]; then
+            echo "Alinhe as versões do crate, do plugin e do modelo de CI com $RELEASE_TAG." >&2
+            exit 1
+          fi
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" --jq '.[].ref')
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "refs/tags/$RELEASE_TAG" <<< "$refs" || grep -Fxq "$RELEASE_TAG" <<< "$releases"; then
+            echo "Já existe uma tag ou release para $RELEASE_TAG." >&2
+            exit 1
+          fi
+
   build:
-    if: github.event_name == 'push'
+    needs: validate
+    if: inputs.phase == 'preparar'
     strategy:
       fail-fast: false
       matrix:
@@ -64,7 +115,16 @@ jobs:
           name="codecheck-${{ matrix.target }}"
           if [[ "${{ matrix.target }}" == *windows* ]]; then name="${name}.exe"; fi
           cp "$built" "$name"
-          python -c "import hashlib,pathlib,sys; p=pathlib.Path(sys.argv[1]); print(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name)" "$name" > "SHA256SUMS-${{ matrix.target }}"
+          python - "$name" "SHA256SUMS-${{ matrix.target }}" <<'PY'
+          import hashlib
+          import sys
+          from pathlib import Path
+
+          binary = Path(sys.argv[1])
+          manifest = Path(sys.argv[2])
+          digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+          manifest.write_bytes(f"{digest}  {binary.name}\n".encode("ascii"))
+          PY
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -74,64 +134,27 @@ jobs:
             SHA256SUMS-*
           if-no-files-found: error
 
-  publish:
+  draft:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: codecheck-*
           merge-multiple: true
 
-      - name: Publicar binários e SHA256SUMS
+      - name: Preparar rascunho com os binários do CI
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat SHA256SUMS-* | sort > SHA256SUMS
-          rm -f SHA256SUMS-*
-          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag \
-            --title "${GITHUB_REF_NAME}" --notes "Binários do gate e SHA256SUMS." \
-            SHA256SUMS codecheck-*
-
-  recover:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      actions: read
-      contents: write
-    concurrency:
-      group: release-v0.6.0
-    env:
-      RELEASE_TAG: v0.6.0
-      GH_REPO: ${{ github.repository }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        if: inputs.phase == 'preparar'
-        with:
-          github-token: ${{ github.token }}
-          run-id: 47678849318
-          pattern: codecheck-*
-          merge-multiple: true
-
-      - name: Preparar rascunho com os binários originais
-        if: inputs.phase == 'preparar'
-        shell: bash
-        run: |
-          targets=(
-            x86_64-pc-windows-msvc
-            x86_64-unknown-linux-musl
-            aarch64-unknown-linux-musl
-            aarch64-apple-darwin
-            x86_64-apple-darwin
-          )
-          assets=()
-          for target in "${targets[@]}"; do
-            asset="codecheck-$target"
-            if [[ "$target" == *windows* ]]; then asset="$asset.exe"; fi
-            assets+=("$asset")
+          mapfile -t assets <<< "$(printf '%s' "$RELEASE_ASSETS")"
+          for asset in "${assets[@]}"; do
+            target="${asset#codecheck-}"
+            target="${target%.exe}"
             if ! awk -v asset="$asset" '
               { sub(/\r$/, "") }
               length($1) == 64 && $0 == $1 "  " asset && $1 ~ /^[a-f0-9]+$/ { print; count++ }
@@ -143,18 +166,44 @@ jobs:
           done > SHA256SUMS
           sort -o SHA256SUMS SHA256SUMS
           sha256sum --check --strict SHA256SUMS
-          gh release create "$RELEASE_TAG" --draft --verify-tag --title "$RELEASE_TAG" \
-            --notes "Binários do gate e SHA256SUMS. Builds do GitHub Actions: https://github.com/$GH_REPO/actions/runs/47678849318." \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "$RELEASE_TAG" \
+            --notes "Binários do gate e SHA256SUMS. GitHub Actions: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID." \
             SHA256SUMS "${assets[@]}"
 
+  publish:
+    needs: validate
+    if: inputs.phase == 'publicar'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Conferir a tag e publicar o rascunho
-        if: inputs.phase == 'publicar'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' | grep -qx true
-          gh release download "$RELEASE_TAG" --pattern '*'
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GH_REPO/contents/plugin/checksums.sha256?ref=$RELEASE_TAG" > checksums-da-tag.sha256
-          cmp SHA256SUMS checksums-da-tag.sha256
+          tag_commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish,assets)
+          build_commit=$(jq -er 'select(.isDraft) | .targetCommitish | select(test("^[a-f0-9]{40}$"))' <<< "$draft")
+          if ! git merge-base --is-ancestor "$build_commit" "$tag_commit" ||
+             ! git diff --quiet "$build_commit" "$tag_commit" -- . ':(exclude)plugin/checksums.sha256'; then
+            echo "A tag deve apontar para o commit do build com os hashes da release." >&2
+            exit 1
+          fi
+          diff -u <(printf '%s\n' SHA256SUMS "$RELEASE_ASSETS" | sed '/^$/d' | sort) \
+            <(jq -r '.assets[].name' <<< "$draft" | sort)
+          mkdir "$RUNNER_TEMP/release-assets"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*' --dir "$RUNNER_TEMP/release-assets"
+          git show "$tag_commit:plugin/checksums.sha256" > "$RUNNER_TEMP/checksums-da-tag.sha256"
+          cd "$RUNNER_TEMP/release-assets"
+          cmp SHA256SUMS "$RUNNER_TEMP/checksums-da-tag.sha256"
+          diff -u <(printf '%s' "$RELEASE_ASSETS" | sort) <(awk '{ print $2 }' SHA256SUMS | sort)
           sha256sum --check --strict SHA256SUMS
-          gh release edit "$RELEASE_TAG" --draft=false --verify-tag
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --verify-tag
