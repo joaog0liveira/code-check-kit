@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/codecheck",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/codecheck.exe",
             "args": ["hook-plugin"],
             "timeout": 30
           }

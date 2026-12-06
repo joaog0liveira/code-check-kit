@@ -30,16 +30,39 @@ fn release_tem_cinco_alvos_e_actions_por_sha() {
 }
 
 #[test]
+fn publicacao_indica_o_repositorio_e_exige_tag_existente() {
+    let workflow = text(".github/workflows/release.yml");
+    let (_, publish) = workflow.split_once("\n  publish:").expect("job publish ausente");
+    let command = publish
+        .lines()
+        .find(|line| line.trim_start().starts_with("gh release create "))
+        .expect("comando de publicação ausente");
+    assert!(command.contains("--repo \"${GITHUB_REPOSITORY}\""));
+    assert!(command.contains("--verify-tag"));
+}
+
+#[test]
 fn skill_e_modelo_de_ci_conferem_o_hash_do_plugin() {
     let skill = text("plugin/skills/configurar/SKILL.md");
     let template = text("templates/github-workflow.yml");
-    let hook = text("plugin/hooks/hooks.json");
     for document in [&skill, &template] {
         assert!(document.contains("plugin/checksums.sha256"));
         assert!(document.contains("Sem binário conferido para esta plataforma"));
         assert!(!document.contains("codecheck.jar"));
     }
-    assert!(hook.contains("hook-plugin"));
-    assert!(!hook.contains("ProtectPolicy.java"));
     assert!(text(".claude-plugin/plugin.json").contains("\"version\": \"0.6.0\""));
+}
+
+#[test]
+fn hook_e_skills_usam_o_mesmo_executavel() {
+    let hooks: serde_json::Value = serde_json::from_str(&text("plugin/hooks/hooks.json")).unwrap();
+    let hook = &hooks["hooks"]["PreToolUse"][0]["hooks"][0];
+    let command = hook["command"].as_str().expect("comando do hook ausente");
+    assert_eq!(command, "${CLAUDE_PLUGIN_ROOT}/bin/codecheck.exe");
+    assert_eq!(hook["args"], serde_json::json!(["hook-plugin"]));
+    let configure = text("plugin/skills/configurar/SKILL.md");
+    assert!(configure.contains(&format!("Grave o binário conferido em `{command}`")));
+    let check = text("plugin/skills/checar/SKILL.md");
+    assert!(check.contains(&format!("`\"{command}\" check`")));
+    assert!(check.contains(&format!("`\"{command}\" check --modo rapido`")));
 }

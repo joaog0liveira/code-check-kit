@@ -2,13 +2,23 @@ name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v0.6.0"]
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Fase da recuperação da release v0.6.0
+        required: true
+        type: choice
+        options:
+          - preparar
+          - publicar
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -80,5 +90,67 @@ jobs:
         run: |
           cat SHA256SUMS-* | sort > SHA256SUMS
           rm -f SHA256SUMS-*
-          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "Binários do gate e SHA256SUMS." \
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag \
+            --title "${GITHUB_REF_NAME}" --notes "Binários do gate e SHA256SUMS." \
             SHA256SUMS codecheck-*
+
+  recover:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: release-v0.6.0
+    env:
+      RELEASE_TAG: v0.6.0
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: inputs.phase == 'preparar'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47678849318
+          pattern: codecheck-*
+          merge-multiple: true
+
+      - name: Preparar rascunho com os binários originais
+        if: inputs.phase == 'preparar'
+        shell: bash
+        run: |
+          targets=(
+            x86_64-pc-windows-msvc
+            x86_64-unknown-linux-musl
+            aarch64-unknown-linux-musl
+            aarch64-apple-darwin
+            x86_64-apple-darwin
+          )
+          assets=()
+          for target in "${targets[@]}"; do
+            asset="codecheck-$target"
+            if [[ "$target" == *windows* ]]; then asset="$asset.exe"; fi
+            assets+=("$asset")
+            awk -v asset="$asset" '
+              length($1) == 64 && $0 == $1 "  " asset && $1 ~ /^[a-f0-9]+$/ { print; count++ }
+              END { if (count != 1 || NR != 1) exit 1 }
+            ' "SHA256SUMS-$target"
+          done > SHA256SUMS
+          sort -o SHA256SUMS SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          gh release create "$RELEASE_TAG" --draft --verify-tag --title "$RELEASE_TAG" \
+            --notes "Binários do gate e SHA256SUMS. Builds do GitHub Actions: https://github.com/$GH_REPO/actions/runs/47678849318." \
+            SHA256SUMS "${assets[@]}"
+
+      - name: Conferir a tag e publicar o rascunho
+        if: inputs.phase == 'publicar'
+        shell: bash
+        run: |
+          gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' | grep -qx true
+          gh release download "$RELEASE_TAG" --pattern '*'
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/plugin/checksums.sha256?ref=$RELEASE_TAG" > checksums-da-tag.sha256
+          cmp SHA256SUMS checksums-da-tag.sha256
+          sha256sum --check --strict SHA256SUMS
+          gh release edit "$RELEASE_TAG" --draft=false --verify-tag
