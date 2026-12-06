@@ -1,3 +1,5 @@
-# Hash de cada binário da release, copiado do SHA256SUMS publicado.
-# Uma linha: <64 hex> <espaço><espaço> <nome do arquivo>.
-# Sem linha para a plataforma, a instalação para. Não use um hash que venha solto no download.
+057ea3a117447753029dcc385e7ef4a3c199c5452c48805945b40260aad92f4c  codecheck-x86_64-apple-darwin
+0b23073e7bfb48bd73d96b53e195eada6f04231b2cb7cd1ea7330cfe06105b48  codecheck-x86_64-pc-windows-msvc.exe
+21a464c3d419cdfacfdb3799bcacef6d44345364c92ea482f84684fb196b0109  codecheck-aarch64-unknown-linux-musl
+4c5f5747c6da467c7225168b4d14cafaaabcb1a7bc905433e9949cd0304bcc38  codecheck-x86_64-unknown-linux-musl
+e141142987d3e1b7789e1fdd5bc46ae3cf17e1339affd8e64c2498cb64fa9e72  codecheck-aarch64-apple-darwin
