@@ -72,6 +72,18 @@ impl CheckResult {
         Self::new(id, Status::NotApplicable, false, 0, Vec::new(), reason, Vec::new())
     }
 
+    pub(crate) fn from_parts(
+        id: &str,
+        status: Status,
+        blocking: bool,
+        warnings: i32,
+        evidence: Vec<String>,
+        detail: &str,
+        findings: Vec<Finding>,
+    ) -> Self {
+        Self::new(id, status, blocking, warnings, evidence, detail, findings)
+    }
+
     fn new(
         id: &str,
         status: Status,

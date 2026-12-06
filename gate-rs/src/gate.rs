@@ -1,7 +1,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Component, Path, PathBuf};
 
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 
 use crate::bundle::{delete_tree, RulesBundle};
 use crate::config::{Config, ConfigException, Images};
@@ -9,6 +9,7 @@ use crate::core::{CheckResult, GateDecision, Mode};
 use crate::gitinfo::GitRepo;
 use crate::process::CommandRunner;
 use crate::report::render;
+use crate::waivers::Waivers;
 
 pub struct ScanContext<'a> {
     pub project_dir: &'a Path,
@@ -37,6 +38,16 @@ impl<'a> Gate<'a> {
     }
 
     pub fn check(&self, project: &Path, mode: Mode, base: Option<&str>) -> Result<GateDecision, GateFailure> {
+        self.check_on(project, mode, base, local_today())
+    }
+
+    pub(crate) fn check_on(
+        &self,
+        project: &Path,
+        mode: Mode,
+        base: Option<&str>,
+        today: NaiveDate,
+    ) -> Result<GateDecision, GateFailure> {
         let project = normalize(project);
         require_plain(&project.join(".codecheck"))?;
         require_plain(&project.join(".codecheck").join("out"))?;
@@ -53,6 +64,7 @@ impl<'a> Gate<'a> {
             )));
         }
         let config = Config::load(&project).map_err(GateFailure::Config)?;
+        let waivers = Waivers::load(&project, today).map_err(GateFailure::Config)?;
         let images = Images::load().map_err(GateFailure::Config)?;
         let out = project.join(".codecheck").join("out");
         delete_tree(&out).map_err(GateFailure::Io)?;
@@ -79,14 +91,15 @@ impl<'a> Gate<'a> {
             }
             results.push(run_scanner(scanner.as_ref(), &context));
         }
-        let decision = GateDecision::of(results);
+        let applied = waivers.apply(results, today);
+        let decision = GateDecision::of(applied.results);
         let commit = GitRepo::new(&project, self.runner).head().unwrap_or_else(|_| "desconhecido".into());
         let when = Utc
             .timestamp_opt(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0), 0)
             .single()
             .unwrap_or_else(|| DateTime::<Utc>::from_timestamp(0, 0).unwrap())
             .fixed_offset();
-        let text = render(&decision, mode, &commit, when, &images, &[]);
+        let text = render(&decision, mode, &commit, when, &images, &applied.notes);
         std::fs::write(out.join("summary.md"), &text).map_err(GateFailure::Io)?;
         Ok(decision)
     }
@@ -135,6 +148,50 @@ fn reparse_point(meta: &std::fs::Metadata) -> bool {
         let _ = meta;
         false
     }
+}
+
+fn local_today() -> NaiveDate {
+    #[cfg(windows)]
+    {
+        #[repr(C)]
+        struct SystemTime {
+            year: u16,
+            month: u16,
+            day_of_week: u16,
+            day: u16,
+            hour: u16,
+            minute: u16,
+            second: u16,
+            millis: u16,
+        }
+        extern "system" {
+            fn GetLocalTime(time: *mut SystemTime);
+        }
+        let mut time = SystemTime { year: 1970, month: 1, day_of_week: 0, day: 1, hour: 0, minute: 0, second: 0, millis: 0 };
+        unsafe { GetLocalTime(&mut time) };
+        if let Some(date) = NaiveDate::from_ymd_opt(time.year as i32, time.month as u32, time.day as u32) {
+            return date;
+        }
+    }
+    #[cfg(unix)]
+    {
+        extern "C" {
+            fn time(tloc: *mut i64) -> i64;
+            fn localtime_r(t: *const i64, tm: *mut u8) -> *mut u8;
+        }
+        let mut now = 0i64;
+        let mut buf = [0u8; 128];
+        unsafe {
+            time(&mut now);
+            localtime_r(&now, buf.as_mut_ptr());
+            let fields = &*(buf.as_ptr() as *const [i32; 9]);
+            if let Some(date) = NaiveDate::from_ymd_opt(fields[5] + 1900, (fields[4] + 1) as u32, fields[3] as u32) {
+                return date;
+            }
+        }
+    }
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    NaiveDate::from_ymd_opt(1970, 1, 1).unwrap() + chrono::Duration::days((secs / 86_400) as i64)
 }
 
 fn normalize(path: &Path) -> PathBuf {
@@ -300,6 +357,97 @@ mod tests {
         let gate = Gate::new(vec![], &runner);
         let error = gate.check(&dir, Mode::Full, Some("--nope")).unwrap_err();
         assert!(error.to_string().contains("não existe neste clone"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    struct WithFinding {
+        id: &'static str,
+        called: &'static Mutex<Vec<String>>,
+        not_run: bool,
+    }
+
+    impl Scanner for WithFinding {
+        fn id(&self) -> &str {
+            self.id
+        }
+        fn runs_in(&self, _: Mode) -> bool {
+            true
+        }
+        fn run(&self, _: &ScanContext) -> CheckResult {
+            self.called.lock().unwrap().push(self.id.into());
+            if self.not_run {
+                return CheckResult::not_run(self.id, "Tempo esgotado.");
+            }
+            CheckResult::found_detailed(
+                self.id,
+                true,
+                0,
+                vec!["CVE-1 pom.xml:3".into()],
+                "",
+                vec![crate::core::Finding {
+                    rule: "CVE-1".into(),
+                    file: "pom.xml".into(),
+                    line: 3,
+                    blocking: true,
+                    message: "CVE-1 pom.xml:3".into(),
+                }],
+            )
+        }
+    }
+
+    fn write_waiver(dir: &Path, check: &str, until: &str) {
+        fs::create_dir_all(dir.join(".codecheck")).unwrap();
+        fs::write(
+            dir.join(".codecheck/excecoes.json"),
+            format!(
+                "{{\"excecoes\":[{{\"verificacao\":\"{check}\",\"regra\":\"CVE-1\",\"arquivo\":\"pom.xml\",\"responsavel\":\"maria\",\"motivo\":\"não usada\",\"mitigacao\":\"remover\",\"validade\":\"{until}\"}}]}}"
+            ),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn excecao_no_gate_libera_vence_ou_recusa() {
+        static CALLED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
+        let runner = Fake;
+        let dir = project("excecao");
+        write_waiver(&dir, "trivy", "2027-03-01");
+        CALLED.lock().unwrap().clear();
+        let gate = Gate::new(vec![Box::new(WithFinding { id: "trivy", called: &CALLED, not_run: false })], &runner);
+        let decision = gate.check_on(&dir, Mode::Quick, None, today).unwrap();
+        assert_eq!(decision.exit_code, 0);
+        let summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(summary.contains("## trivy: passou"));
+        assert!(summary.contains("Exceção aplicada: trivy CVE-1 pom.xml") && summary.contains("maria") && summary.contains("2027-03-01"));
+
+        write_waiver(&dir, "trivy", "2026-12-05");
+        let expired = gate.check_on(&dir, Mode::Quick, None, today).unwrap();
+        assert_eq!(expired.exit_code, 1);
+        let expired_summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(expired_summary.contains("exceção vencida em 2026-12-05 (maria)"));
+
+        write_waiver(&dir, "semgrep", "2027-03-01");
+        let other = gate.check_on(&dir, Mode::Quick, None, today).unwrap();
+        assert_eq!(other.exit_code, 1);
+
+        let passing = Gate::new(vec![Box::new(Scripted { id: "trivy", quick: true, called: &CALLED, panic: false })], &runner);
+        write_waiver(&dir, "trivy", "2027-03-01");
+        passing.check_on(&dir, Mode::Quick, None, today).unwrap();
+        let unused = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(unused.contains("Exceção sem achado correspondente, pode ser removida: trivy CVE-1 pom.xml"));
+
+        write_waiver(&dir, "testes", "2027-03-01");
+        CALLED.lock().unwrap().clear();
+        let broken = Gate::new(vec![Box::new(Scripted { id: "a", quick: true, called: &CALLED, panic: false })], &runner);
+        let error = broken.check_on(&dir, Mode::Quick, None, today).unwrap_err().to_string();
+        assert!(error.contains("excecoes.json"), "{error}");
+        assert!(CALLED.lock().unwrap().is_empty());
+
+        write_waiver(&dir, "trivy", "2027-03-01");
+        let not_run = Gate::new(vec![Box::new(WithFinding { id: "trivy", called: &CALLED, not_run: true })], &runner);
+        let skipped = not_run.check_on(&dir, Mode::Quick, None, today).unwrap();
+        assert_eq!(skipped.exit_code, 2);
         let _ = fs::remove_dir_all(&dir);
     }
 }
