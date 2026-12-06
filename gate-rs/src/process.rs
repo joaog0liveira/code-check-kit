@@ -191,17 +191,7 @@ mod tests {
     #[test]
     fn stdout_em_pipe_e_lido_como_utf8() {
         let outcome = SystemCommandRunner
-            .run(
-                &[
-                    "powershell".into(),
-                    "-NoProfile".into(),
-                    "-Command".into(),
-                    "[Console]::OpenStandardOutput().WriteByte(0xE1)".into(),
-                ],
-                Duration::from_secs(20),
-                None,
-                &[],
-            )
+            .run(&invalid_utf8_stdout(), Duration::from_secs(20), None, &[])
             .unwrap();
         assert!(!outcome.timed_out);
         assert_eq!(outcome.exit_code, 0);
@@ -211,21 +201,45 @@ mod tests {
     #[test]
     fn estouro_de_tempo_devolve_timed_out() {
         let outcome = SystemCommandRunner
-            .run(
-                &[
-                    "powershell".into(),
-                    "-NoProfile".into(),
-                    "-Command".into(),
-                    "Start-Sleep -Seconds 30".into(),
-                ],
-                Duration::from_millis(200),
-                None,
-                &[],
-            )
+            .run(&sleep_for_30_seconds(), Duration::from_millis(200), None, &[])
             .unwrap();
         assert!(outcome.timed_out);
         assert_eq!(outcome.exit_code, -1);
         assert!(outcome.stdout.is_empty());
         assert!(outcome.stderr.is_empty());
+    }
+
+    #[cfg(windows)]
+    fn invalid_utf8_stdout() -> Vec<String> {
+        vec![
+            "powershell".into(),
+            "-NoProfile".into(),
+            "-Command".into(),
+            "[Console]::OpenStandardOutput().WriteByte(0xE1)".into(),
+        ]
+    }
+
+    #[cfg(not(windows))]
+    fn invalid_utf8_stdout() -> Vec<String> {
+        vec![
+            "python3".into(),
+            "-c".into(),
+            "import sys; sys.stdout.buffer.write(bytes([0xE1]))".into(),
+        ]
+    }
+
+    #[cfg(windows)]
+    fn sleep_for_30_seconds() -> Vec<String> {
+        vec![
+            "powershell".into(),
+            "-NoProfile".into(),
+            "-Command".into(),
+            "Start-Sleep -Seconds 30".into(),
+        ]
+    }
+
+    #[cfg(not(windows))]
+    fn sleep_for_30_seconds() -> Vec<String> {
+        vec!["sleep".into(), "30".into()]
     }
 }
