@@ -2,8 +2,17 @@
 
 Verificações para quem vai colocar um projeto no ar: um gate decide, por código, se a entrega passa.
 
-Situação: fases 1 e 2 prontas (Gitleaks, Semgrep, Trivy, padrões Java/Spring e N+1). Regras de negócio e skills vêm nas próximas fases.
+Situação: fases 1 a 3 prontas (Gitleaks, Semgrep, Trivy, padrões Java/Spring, N+1, regras de negócio e plugin do
+Claude Code). CI, pre-commit, exceções e proteção da política vêm na fase 4.
 
+## Instalar no Claude Code
+
+```text
+/plugin marketplace add joaog0liveira/code-check-kit
+/plugin install code-check-kit@code-check-kit
+```
+
+- Plugin do Claude Code: [docs/plugin.md](docs/plugin.md)
 - Como usar: [docs/uso.md](docs/uso.md)
 - Projetos Java/Spring: [docs/java.md](docs/java.md)
 - Design: [docs/superpowers/specs](docs/superpowers/specs/)

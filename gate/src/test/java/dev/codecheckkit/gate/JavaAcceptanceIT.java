@@ -41,7 +41,7 @@ class JavaAcceptanceIT {
         write(project, ".codecheck/config.json", """
                 { "testes": { "comando": ["%s", "-B", "-ntp", "-s", "%s", "verify"] },
                   "naoSeAplica": [ { "verificacao": "trivy", "motivo": "coberto em outro teste" },
-                                   { "verificacao": "regras", "motivo": "coberto nos testes de regras" } ] }
+                   { "verificacao": "regras", "motivo": "coberto nos testes de regras" } ] }
                 """.formatted(slashes(wrapper), slashes(settings)));
         return project;
     }
@@ -118,6 +118,52 @@ class JavaAcceptanceIT {
         Run run = check(project);
         assertThat(run.exit()).as(run.output()).isEqualTo(2);
         assertThat(run.output()).contains("## consultas: não rodou");
+    }
+
+    private Path shopWithRules() throws IOException {
+        Path project = shop(BOOT_3);
+        Fixtures.copy("java/regras", project);
+        // Com as regras valendo: sai a linha que as declara como não aplicáveis.
+        Path config = project.resolve(".codecheck/config.json");
+        String text = Files.readString(config);
+        String without = text.replaceFirst(",[^{}]*[{][^{}]*regras[^{}]*[}]", "");
+        assertThat(without).isNotEqualTo(text).doesNotContain("regras");
+        Files.writeString(config, without);
+        return project;
+    }
+
+    @Test
+    void regraConfirmadaComTesteQuePassaLibera() throws Exception {
+        Run run = check(shopWithRules());
+        assertThat(run.exit()).as(run.output()).isZero();
+        assertThat(run.output()).contains("## regras: passou", "1 regra confirmada provada");
+    }
+
+    @Test
+    void regraQuebradaBarra() throws Exception {
+        Path project = shopWithRules();
+        replace(project, APP + "Precos.java", "CANETA_EM_CENTAVOS * quantidade;", "valorEnviadoPeloCliente;");
+        Run run = check(project);
+        assertThat(run.exit()).as(run.output()).isEqualTo(1);
+        assertThat(run.output()).contains("R-001", "PrecosTest#totalVemDoCatalogo falhou");
+    }
+
+    @Test
+    void testeDaRegraApagadoBarra() throws Exception {
+        Path project = shopWithRules();
+        Files.delete(project.resolve(TESTS + "PrecosTest.java"));
+        Run run = check(project);
+        assertThat(run.exit()).as(run.output()).isEqualTo(1);
+        assertThat(run.output()).contains("PrecosTest#totalVemDoCatalogo não rodou");
+    }
+
+    @Test
+    void arquivoDeRegrasMalformadoSaiComTres() throws Exception {
+        Path project = shopWithRules();
+        replace(project, ".codecheck/regras.md", "confirmada", "confimada");
+        Run run = check(project);
+        assertThat(run.exit()).as(run.output()).isEqualTo(3);
+        assertThat(run.output()).contains("R-001");
     }
 
     @Test

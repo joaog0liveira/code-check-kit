@@ -46,8 +46,13 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 
 ## Limites desta versão
 
-- Regras de negócio ainda não são verificadas.
-- Projeto sem testes Java precisa declarar `testes`, `padroes` e `consultas` em `naoSeAplica`.
+- Projeto sem testes Java precisa declarar `testes`, `padroes`, `consultas` e `regras` em `naoSeAplica`.
+- Sem `.codecheck/regras.md`, a verificação `regras` não roda: escreva as regras ou declare que não se aplica.
+
+## Regras de negócio
+
+Ficam em `.codecheck/regras.md` (modelo em `templates/regras.md`). Regra `confirmada` com `teste: Classe#metodo`
+barra se o teste falhar, sumir ou for pulado; confirmada sem teste só avisa; `rascunho` não tem efeito.
 - Não há exceções registradas para os scanners: comentários e arquivos de ignorar não valem, e um falso positivo
   continua barrando. As regras Java podem ser desligadas ou congeladas.
 - Dependências Maven `provided`, `system` e `optional` não são analisadas pelo Trivy; aparecem como aviso.

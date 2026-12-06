@@ -1,0 +1,34 @@
+# Plugin do Claude Code
+
+## Requisitos
+
+JDK 21 ou mais novo, Git, Docker em execução e Claude Code.
+
+## Instalar
+
+Dentro do Claude Code:
+
+```text
+/plugin marketplace add joaog0liveira/code-check-kit
+/plugin install code-check-kit@code-check-kit
+```
+
+Depois, no projeto que quer verificar, peça para configurar o kit. Na primeira vez o programa é compilado, o que
+baixa o Maven e bibliotecas; a skill pede autorização antes.
+
+## Skills
+
+| Skill | Para quê |
+|---|---|
+| `/code-check-kit:configurar` | Preparar um projeto |
+| `/code-check-kit:regras` | Rascunhar e manter as regras de negócio |
+| `/code-check-kit:checar` | Rodar o gate e explicar o resultado |
+| `/code-check-kit:revisar` | Revisar o que mudou antes de entregar |
+| `/code-check-kit:auditar` | Auditar o projeto antes de publicar |
+
+## O que saber
+
+- As skills de revisão e de regras **enviam código do seu projeto ao Claude**.
+- Quem aprova ou barra é o programa. A opinião do Claude só avisa.
+- O Claude só marca uma regra como confirmada com a sua resposta. Nesta versão nada o **impede** tecnicamente de
+  editar os arquivos: revise o diff de `.codecheck/` antes do commit.
