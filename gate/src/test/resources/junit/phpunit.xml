@@ -1,0 +1,1 @@
+<testsuites><testsuite name="Unit"><testsuite name="Tests\PedidoTest"><testcase name="testSoma" class="Tests\PedidoTest" classname="Tests.PedidoTest" assertions="1"/></testsuite></testsuite></testsuites>

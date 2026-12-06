@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="pedido" tests="1">
+		<testcase name="soma" time="0.1" classname="test"/>
+	</testsuite>
+	<testcase name="solto" time="0.1" classname="test" failure="x">
+		<failure type="testCodeFailure" message="x">y</failure>
+	</testcase>
+	<!-- tests 2 -->
+</testsuites>

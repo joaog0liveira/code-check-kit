@@ -1,0 +1,5 @@
+<testsuites name="jest tests">
+  <testsuite name="pedido">
+    <testcase classname="pedido não aceita valor negativo, nunca" name="pedido não aceita valor negativo, nunca" time="0"/>
+  </testsuite>
+</testsuites>

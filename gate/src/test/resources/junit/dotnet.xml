@@ -1,0 +1,6 @@
+<testsuites>
+  <testsuite name="Loja.Tests.dll" tests="2">
+    <testcase classname="Loja.Tests.PedidoTests" name="NaoAceitaValorNegativo" time="0.1" />
+    <testcase classname="Loja.Tests.PedidoTests" name="Total(valor: 1)"><failure type="failure" message="x" /></testcase>
+  </testsuite>
+</testsuites>

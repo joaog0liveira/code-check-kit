@@ -1,0 +1,6 @@
+<testsuites>
+  <testsuite name="src/pedido.test.ts">
+    <testcase classname="src/pedido.test.ts" name="pedido &gt; soma itens #1"/>
+    <system-out><![CDATA[<testcase classname="falso" name="falso"/>]]></system-out>
+  </testsuite>
+</testsuites>
