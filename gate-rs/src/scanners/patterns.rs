@@ -55,86 +55,18 @@ pub fn prepare(ctx: &ScanContext) -> std::io::Result<Prepared> {
 }
 
 fn cited_patterns(project: &Path) -> std::io::Result<Vec<String>> {
-    let file = project.join(".codecheck").join("memoria.md");
-    if !file.exists() {
-        return Ok(Vec::new());
-    }
-    let bytes = std::fs::read(&file).map_err(|error| {
-        std::io::Error::other(format!("memoria.md: não foi possível ler ({error})."))
-    })?;
-    let text = String::from_utf8(bytes).map_err(|_| {
-        std::io::Error::other("memoria.md: salve o arquivo em UTF-8.")
-    })?;
-    let text = text.trim_start_matches('\u{feff}');
+    let lessons = crate::memory::read(project).map_err(|error| std::io::Error::other(error.to_string()))?;
     let mut cited = Vec::new();
-    let mut situacao = String::new();
-    let mut virou = String::new();
-    let mut open = false;
-    let flush = |open: &mut bool, situacao: &mut String, virou: &mut String, cited: &mut Vec<String>| {
-        if *open && situacao == "aprovada" {
-            if let Some(name) = pattern_name(virou) {
+    for lesson in lessons.unwrap_or_default() {
+        if lesson.approved {
+            if let Some(name) = lesson.pattern {
                 if !cited.contains(&name) {
                     cited.push(name);
                 }
             }
         }
-        *open = false;
-        situacao.clear();
-        virou.clear();
-    };
-    for line in text.lines() {
-        if heading(line) {
-            flush(&mut open, &mut situacao, &mut virou, &mut cited);
-            open = true;
-            continue;
-        }
-        if !open {
-            continue;
-        }
-        if let Some((key, value)) = item(line) {
-            if key == "situacao" {
-                situacao = value.to_string();
-            } else if key == "virou" {
-                virou = value.to_string();
-            }
-        }
     }
-    flush(&mut open, &mut situacao, &mut virou, &mut cited);
     Ok(cited)
-}
-
-fn heading(line: &str) -> bool {
-    let rest = line.trim_end().trim_start();
-    let Some(rest) = rest.strip_prefix("##") else {
-        return false;
-    };
-    let rest = rest.trim_start();
-    let Some(rest) = rest.strip_prefix("M-") else {
-        return false;
-    };
-    let digits = rest.chars().take_while(|c| c.is_ascii_digit()).count();
-    if digits == 0 {
-        return false;
-    }
-    let rest = rest[digits..].trim_start();
-    matches!(rest.chars().next(), Some('—' | '–' | '-'))
-}
-
-fn item(line: &str) -> Option<(&str, &str)> {
-    let rest = line.trim().strip_prefix('-')?.trim_start();
-    let (key, value) = rest.split_once(':')?;
-    Some((key.trim(), value.trim()))
-}
-
-fn pattern_name(value: &str) -> Option<String> {
-    let name = value.strip_prefix("padrao ")?.trim();
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
-        return None;
-    }
-    if name.starts_with('-') || name.ends_with('-') || name.contains("--") {
-        return None;
-    }
-    Some(name.to_string())
 }
 
 fn plain_dir(path: &Path) -> bool {

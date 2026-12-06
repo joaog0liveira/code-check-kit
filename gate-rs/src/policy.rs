@@ -6,6 +6,7 @@ use chrono::NaiveDate;
 use crate::config::{Config, ConfigException};
 use crate::gitinfo::GitRepo;
 use crate::process::CommandRunner;
+use crate::memory;
 use crate::project_checks::rulebook;
 use crate::waivers::Waivers;
 
@@ -180,110 +181,19 @@ fn lessons(project: &Path, repo: &GitRepo, reference: &str) -> std::io::Result<V
 }
 
 fn compare_lessons(project: &Path, before: &str) -> Result<Vec<String>, ConfigException> {
-    let file = project.join(".codecheck").join("memoria.md");
-    let approved = if file.exists() {
-        let text = std::fs::read_to_string(&file)
-            .map_err(|error| ConfigException::new(format!("memoria.md: não foi possível ler ({error}).")))?;
-        approved_ids(&text)?.into_iter().collect::<HashSet<_>>()
-    } else {
-        HashSet::new()
-    };
+    let approved = memory::read(project)?
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|lesson| lesson.approved)
+        .map(|lesson| lesson.id)
+        .collect::<HashSet<_>>();
     let mut changes = Vec::new();
-    for id in approved_ids(before)? {
-        if !approved.contains(&id) {
-            changes.push(format!("lição aprovada removida ou voltou a proposta: {id}"));
+    for lesson in memory::parse_text(before)? {
+        if lesson.approved && !approved.contains(&lesson.id) {
+            changes.push(format!("lição aprovada removida ou voltou a proposta: {}", lesson.id));
         }
     }
     Ok(changes)
-}
-
-fn approved_ids(content: &str) -> Result<Vec<String>, ConfigException> {
-    let text = content.trim_start_matches('\u{feff}');
-    let mut approved = Vec::new();
-    let mut current: Option<Draft> = None;
-    for line in text.lines() {
-        if let Some(id) = heading(line.trim_end()) {
-            if let Some(draft) = current.take() {
-                let id = draft.id.clone();
-                if draft.finish()? {
-                    approved.push(id);
-                }
-            }
-            current = Some(Draft { id, tipo: None, situacao: None });
-        } else if let Some(draft) = current.as_mut() {
-            draft.read(line)?;
-        }
-    }
-    if let Some(draft) = current {
-        let id = draft.id.clone();
-        if draft.finish()? {
-            approved.push(id);
-        }
-    }
-    Ok(approved)
-}
-
-struct Draft {
-    id: String,
-    tipo: Option<String>,
-    situacao: Option<String>,
-}
-
-impl Draft {
-    fn read(&mut self, line: &str) -> Result<(), ConfigException> {
-        let Some(rest) = line.trim().strip_prefix('-') else {
-            return Ok(());
-        };
-        let Some((key, value)) = rest.trim().split_once(':') else {
-            return Ok(());
-        };
-        let key = rulebook::plain(key);
-        let value = value.trim().to_string();
-        match key.as_str() {
-            "tipo" => self.tipo = Some(value),
-            "situacao" => self.situacao = Some(value),
-            "origem" | "evidencia" | "virou" => {}
-            _ if !key.is_empty() => {
-                return Err(ConfigException::new(format!("memoria.md, {}: item desconhecido '{key}'.", self.id)));
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-
-    fn finish(&self) -> Result<bool, ConfigException> {
-        let Some(tipo) = self.tipo.clone() else {
-            return Err(ConfigException::new(format!("memoria.md, {}: falta o item 'tipo'.", self.id)));
-        };
-        if !matches!(rulebook::plain(&tipo).as_str(), "contexto" | "decisao" | "defeito" | "falso-alarme") {
-            return Err(ConfigException::new(format!(
-                "memoria.md, {}: tipo '{tipo}' não é contexto, decisao, defeito nem falso-alarme.",
-                self.id
-            )));
-        }
-        let Some(situacao) = self.situacao.clone() else {
-            return Err(ConfigException::new(format!("memoria.md, {}: falta o item 'situacao'.", self.id)));
-        };
-        match rulebook::plain(&situacao).as_str() {
-            "aprovada" => Ok(true),
-            "proposta" => Ok(false),
-            _ => Err(ConfigException::new(format!(
-                "memoria.md, {}: situacao '{situacao}' não é 'proposta' nem 'aprovada'.",
-                self.id
-            ))),
-        }
-    }
-}
-
-fn heading(line: &str) -> Option<String> {
-    let rest = line.trim_end().strip_prefix("##")?.trim_start();
-    let rest = rest.strip_prefix("M-")?;
-    let digits = rest.find(|character: char| !character.is_ascii_digit()).unwrap_or(rest.len());
-    if digits == 0 {
-        return None;
-    }
-    let title = rest[digits..].trim_start().strip_prefix(['—', '–', '-'])?.trim();
-    if title.is_empty() { None } else { Some(format!("M-{}", &rest[..digits])) }
 }
 
 #[cfg(test)]

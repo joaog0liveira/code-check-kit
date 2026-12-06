@@ -7,7 +7,9 @@ use crate::bundle::{delete_tree, RulesBundle};
 use crate::config::{Config, ConfigException, Images};
 use crate::core::{CheckResult, GateDecision, Mode};
 use crate::gitinfo::GitRepo;
+use crate::memory;
 use crate::policy::{self, PolicyFailure};
+use crate::project_checks::rulebook;
 use crate::process::CommandRunner;
 use crate::report::render;
 use crate::waivers::Waivers;
@@ -52,7 +54,7 @@ impl<'a> Gate<'a> {
         let project = normalize(project);
         require_plain(&project.join(".codecheck"))?;
         require_plain(&project.join(".codecheck").join("out"))?;
-        let (config, waivers, mut notes) = if let Some(reference) = base {
+        let (config, waivers, policy_notes) = if let Some(reference) = base {
             match policy::from_base(&project, self.runner, reference, today) {
                 Ok(loaded) => (loaded.config, loaded.waivers, loaded.notes),
                 Err(PolicyFailure::Config(error)) => return Err(GateFailure::Config(error)),
@@ -65,6 +67,15 @@ impl<'a> Gate<'a> {
                 Vec::new(),
             )
         };
+        if mode == Mode::Full && !config.not_applicable().contains_key("regras") {
+            rulebook::read(&project).map_err(GateFailure::Config)?;
+        }
+        let mut notes = if mode == Mode::Staged {
+            Vec::new()
+        } else {
+            pending_lessons(&project).map_err(GateFailure::Config)?
+        };
+        notes.extend(policy_notes);
         let images = Images::load().map_err(GateFailure::Config)?;
         let out = project.join(".codecheck").join("out");
         delete_tree(&out).map_err(GateFailure::Io)?;
@@ -103,6 +114,18 @@ impl<'a> Gate<'a> {
         let text = render(&decision, mode, &commit, when, &images, &notes);
         std::fs::write(out.join("summary.md"), &text).map_err(GateFailure::Io)?;
         Ok(decision)
+    }
+}
+
+fn pending_lessons(project: &Path) -> Result<Vec<String>, ConfigException> {
+    let Some(lessons) = memory::read(project)? else {
+        return Ok(Vec::new());
+    };
+    let ids = lessons.into_iter().filter(|lesson| !lesson.approved).map(|lesson| lesson.id).collect::<Vec<_>>();
+    if ids.is_empty() {
+        Ok(Vec::new())
+    } else {
+        Ok(vec![format!("Lições esperando revisão: {}", ids.join(", "))])
     }
 }
 
@@ -335,6 +358,36 @@ mod tests {
         assert_eq!(decision.exit_code, 0);
         let summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
         assert!(summary.contains("não se aplica") && summary.contains("sem dependências"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn memoria_no_resumo_e_erro_quando_invalida() {
+        static CALLED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        CALLED.lock().unwrap().clear();
+        let dir = project("memoria");
+        fs::create_dir_all(dir.join(".codecheck")).unwrap();
+        fs::write(dir.join(".codecheck/memoria.md"), "## M-001 — A\n- tipo: contexto\n- situacao: aprovada\n\n## M-002 — B\n- tipo: contexto\n- situacao: proposta\n\n## M-003 — C\n- tipo: decisao\n- situacao: proposta\n").unwrap();
+        let runner = Fake;
+        let gate = Gate::new(vec![Box::new(Scripted { id: "a", quick: true, called: &CALLED, panic: false })], &runner);
+        gate.check(&dir, Mode::Quick, None).unwrap();
+        let summary = fs::read_to_string(dir.join(".codecheck/out/summary.md")).unwrap();
+        assert!(summary.contains("Lições esperando revisão: M-002, M-003"), "{summary}");
+        fs::write(dir.join(".codecheck/memoria.md"), "## M-001 — A\n- tipo: contexto\n- situacao: aprovada\n").unwrap();
+        let quiet = fs::read_to_string({
+            gate.check(&dir, Mode::Quick, None).unwrap();
+            dir.join(".codecheck/out/summary.md")
+        }).unwrap();
+        assert!(!quiet.contains("esperando revisão"));
+        fs::write(dir.join(".codecheck/memoria.md"), "## M-001 — A\n- tipo: contexto\n- situacao: talvez\n").unwrap();
+        CALLED.lock().unwrap().clear();
+        let error = gate.check(&dir, Mode::Quick, None).unwrap_err().to_string();
+        assert!(error.contains("memoria.md"), "{error}");
+        let full = gate.check(&dir, Mode::Full, None).unwrap_err().to_string();
+        assert!(full.contains("memoria.md"), "{full}");
+        assert!(CALLED.lock().unwrap().is_empty());
+        gate.check(&dir, Mode::Staged, None).unwrap();
+        assert_eq!(CALLED.lock().unwrap().as_slice(), ["a"]);
         let _ = fs::remove_dir_all(&dir);
     }
 

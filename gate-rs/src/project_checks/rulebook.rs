@@ -209,7 +209,7 @@ fn combining_mark(character: char) -> bool {
         || (0xFE20..=0xFE2F).contains(&code)
 }
 
-fn disguise_heading(line: &str, next: &str, prefix: &str) -> bool {
+pub(crate) fn disguise_heading(line: &str, next: &str, prefix: &str) -> bool {
     let decoration = Regex::new(r"^(?:[\s\p{Z}\u{200B}\u{200C}\u{200D}\u{FEFF}>*_+#＃-]|\d+[.)])+").unwrap();
     let bare = decoration.replace(line, "");
     let start = Regex::new(&format!(r"(?i)^{prefix}-\d+.*$")).unwrap().is_match(&bare);
@@ -218,7 +218,7 @@ fn disguise_heading(line: &str, next: &str, prefix: &str) -> bool {
     start && (bare.len() < line.len() || title || underline)
 }
 
-fn disguise_item(line: &str, keys: &[&str], always: &[&str]) -> bool {
+pub(crate) fn disguise_item(line: &str, keys: &[&str], always: &[&str]) -> bool {
     let item = Regex::new(r"^[\s\p{Z}\u{200B}\u{FEFF}>]*((?:[-*+•]|\d+[.)])[\s\p{Z}\u{200B}]*)?([*_`]*)(\p{L}+)[*_`]*[\s\p{Z}]*:.*$").unwrap();
     let Some(found) = item.captures(line) else {
         return false;

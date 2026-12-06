@@ -8,5 +8,6 @@ pub mod report;
 pub mod scanners;
 pub mod config;
 pub mod gitinfo;
+pub mod memory;
 pub mod core;
 pub mod waivers;
