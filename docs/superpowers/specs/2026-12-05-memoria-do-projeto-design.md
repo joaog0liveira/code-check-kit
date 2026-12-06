@@ -1,6 +1,6 @@
 # Memória do projeto — design
 
-> Data: 2026-12-05 · Situação: **abordagem escolhida; design aguardando aprovação**.
+> Data: 2026-12-05 · Situação: **aprovado em 2026-12-05**, com os itens marcados como proposta.
 
 ## 1. Intenção
 
