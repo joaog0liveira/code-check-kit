@@ -1,6 +1,6 @@
-# Fase 5 — Qualquer linguagem — rascunho de design
+# Fase 5 — Qualquer linguagem — design
 
-> Data: 2026-12-05 · Situação: **rascunho, aguardando aprovação**. Não é um plano de implementação.
+> Data: 2026-12-05 · Situação: **aprovado em 2026-12-05**. Os itens marcados como proposta foram aprovados junto. Cada etapa tem o próprio plano.
 
 ## 1. Intenção
 
