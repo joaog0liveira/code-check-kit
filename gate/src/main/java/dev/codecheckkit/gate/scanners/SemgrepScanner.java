@@ -76,6 +76,7 @@ public class SemgrepScanner implements Scanner {
                     + Reports.relative(result.path("path").asText("?")) + ":" + result.path("start").path("line").asInt();
             (result.path("extra").path("severity").asText().equals("ERROR") ? blocking : warnings).add(line);
         }
+        warnings.addAll(UncoveredLanguages.list(ProjectFiles.list(context), json.path("paths").path("scanned")));
         if (blocking.isEmpty() && warnings.isEmpty()) {
             return CheckResult.passed(ID, 0);
         }

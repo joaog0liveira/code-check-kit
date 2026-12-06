@@ -182,7 +182,26 @@ class TrivyScannerTest {
         write(project, "solto/package.json", "{\"name\":\"sem-dependencias\"}");
         write(project, "outro/package.json", "{\"dependencies\":{\"a\":\"1\"}}");
         write(project, "outro/pnpm-lock.yaml", "");
-        assertThat(scan(0, DOCKERFILE_ONLY, "").status()).isEqualTo(Status.PASSED);
+        String analyzed = "{\"Results\":[{\"Target\":\"yarn.lock\",\"Packages\":[{\"Name\":\"a\",\"Version\":\"1\"}]},"
+                + "{\"Target\":\"outro/pnpm-lock.yaml\",\"Packages\":[{\"Name\":\"a\",\"Version\":\"1\"}]}]}";
+        assertThat(scan(0, analyzed, "").status()).isEqualTo(Status.PASSED);
+        assertNotRun(0, DOCKERFILE_ONLY, "", "yarn.lock");
+    }
+
+    @Test
+    void dotnetSemLockfileNaoContaMesmoComOutrosResultados() throws IOException {
+        write(project, "api/Api.csproj", "<Project><ItemGroup><PackageReference Include=\"a\" /></ItemGroup></Project>");
+        write(project, "Dockerfile", "FROM x\n");
+        assertNotRun(0, DOCKERFILE_ONLY, "", "api/Api.csproj");
+    }
+
+    @Test
+    void manifestoNaoAnalisadoDeDesenvolvimentoSoAvisa() throws IOException {
+        write(project, "requirements-dev.txt", "pytest==8\n");
+        CheckResult result = scan(0, DOCKERFILE_ONLY, "");
+        assertThat(result.status()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).anyMatch(line -> line.contains("requirements-dev.txt"));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.codecheckkit.gate.scanners;
 
 import static dev.codecheckkit.gate.support.FakeRunner.exit;
+import static dev.codecheckkit.gate.support.Repos.write;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.codecheckkit.gate.core.CheckResult;
@@ -60,6 +61,21 @@ class SemgrepScannerTest {
         assertThat(result.blocking()).isTrue();
         assertThat(result.evidence()).containsExactly("sql-concatenado A.java:4");
         assertThat(result.toString()).doesNotContain("trecho-do-codigo");
+    }
+
+    @Test
+    void linguagemSemRegraDoKitApareceComoNaoAnalisada() throws IOException {
+        write(project, "A.java", "class A {}");
+        write(project, "api/B.cs", "class B {}");
+        write(project, "api/C.cs", "class C {}");
+        write(project, "web/app.ts", "export {}");
+        write(project, "README.md", "x");
+        CheckResult result = scan(0, report("", "", "\"/src/A.java\""));
+        assertThat(result.status()).isEqualTo(Status.FOUND);
+        assertThat(result.blocking()).isFalse();
+        assertThat(result.evidence()).containsExactly(
+                "código não analisado, o kit não tem regras para C#: 2 arquivo(s)",
+                "código não analisado, o kit não tem regras para TypeScript: 1 arquivo(s)");
     }
 
     @Test

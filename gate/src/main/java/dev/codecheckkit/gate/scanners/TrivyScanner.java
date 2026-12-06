@@ -25,7 +25,6 @@ public class TrivyScanner implements Scanner {
 
     private static final String ID = "trivy";
     private static final int FINDINGS = 10;
-    private static final List<String> NODE_LOCKS = List.of("package-lock.json", "yarn.lock", "pnpm-lock.yaml");
     private static final Pattern REPOSITORY_ERROR =
             Pattern.compile("\\[pom\\] Repository error\\s+err=\"([^\\s\"]+)");
     private static final Pattern SUPPRESSION = Pattern.compile("(#|//|/\\*)\\s*(trivy|tfsec):ignore:");
@@ -54,10 +53,7 @@ public class TrivyScanner implements Scanner {
     @Override
     public CheckResult run(ScanContext context) throws IOException {
         List<Path> files = ProjectFiles.list(context);
-        String lockProblem = missingGradleLock(context.projectDir(), files);
-        if (lockProblem == null) {
-            lockProblem = missingNodeLock(context.projectDir(), files);
-        }
+        String lockProblem = DependencyCoverage.missingLock(context.projectDir(), files);
         if (lockProblem != null) {
             return CheckResult.notRun(ID, lockProblem);
         }
@@ -107,6 +103,10 @@ public class TrivyScanner implements Scanner {
         if (gap != null) {
             return CheckResult.notRun(ID, gap);
         }
+        DependencyCoverage.Gaps coverage = DependencyCoverage.check(context.projectDir(), files, results);
+        if (!coverage.missing().isEmpty()) {
+            return CheckResult.notRun(ID, String.join(" ", coverage.missing()));
+        }
         if (results.isEmpty()) {
             return CheckResult.notRun(ID, "Nada foi analisado: nenhum manifesto de dependências nem infraestrutura.");
         }
@@ -135,6 +135,7 @@ public class TrivyScanner implements Scanner {
         }
         declared.skipped().forEach((dependency, reason) ->
                 warnings.add("dependência não analisada pelo Trivy (" + reason + "): " + dependency));
+        warnings.addAll(coverage.warnings());
         blocking.addAll(suppressions(context.projectDir(), files));
         if (blocking.isEmpty() && warnings.isEmpty()) {
             return CheckResult.passed(ID, 0);
@@ -147,55 +148,6 @@ public class TrivyScanner implements Scanner {
     private static void add(JsonNode item, List<String> blocking, List<String> warnings, String line) {
         String severity = item.path("Severity").asText();
         (severity.equals("HIGH") || severity.equals("CRITICAL") ? blocking : warnings).add(line);
-    }
-
-    private static String missingGradleLock(Path root, List<Path> files) {
-        for (Path file : files) {
-            if (name(file).equals("build.gradle") || name(file).equals("build.gradle.kts")) {
-                Path lock = file.resolveSibling("gradle.lockfile");
-                if (!Files.isRegularFile(root.resolve(lock))) {
-                    return "Falta " + lock + ": sem ele as dependências do Gradle não são analisadas. "
-                            + "Ative o dependency locking e rode 'gradle dependencies --write-locks'.";
-                }
-            }
-        }
-        return null;
-    }
-
-    /** O Trivy só enxerga pacotes npm, Yarn ou pnpm quando há lockfile. */
-    private static String missingNodeLock(Path root, List<Path> files) {
-        for (Path file : files) {
-            if (!name(file).equals("package.json")) {
-                continue;
-            }
-            JsonNode manifest = Reports.read(root.resolve(file)).orElse(null);
-            if (manifest == null) {
-                return "Não foi possível ler " + file + ".";
-            }
-            if (!manifest.path("dependencies").isEmpty() && !lockedAt(root, file.getParent())) {
-                return "Falta o lockfile de " + file.toString().replace(java.io.File.separatorChar, '/') + ": sem ele as dependências não são analisadas.";
-            }
-        }
-        return null;
-    }
-
-    /** Lockfile na própria pasta ou na raiz de um workspace acima dela. */
-    private static boolean lockedAt(Path root, Path folder) {
-        Path current = folder == null ? Path.of("") : folder;
-        boolean own = true;
-        while (current != null) {
-            Path absolute = root.resolve(current);
-            boolean locked = NODE_LOCKS.stream().anyMatch(lock -> Files.isRegularFile(absolute.resolve(lock)));
-            boolean workspace = Files.isRegularFile(absolute.resolve("pnpm-workspace.yaml"))
-                    || Reports.read(absolute.resolve("package.json")).map(node -> node.has("workspaces")).orElse(false);
-            if (locked && (own || workspace)) {
-                return true;
-            }
-            own = false;
-            current = current.toString().isEmpty() ? null
-                    : current.getParent() == null ? Path.of("") : current.getParent();
-        }
-        return false;
     }
 
     private static String uncovered(Set<String> declared, JsonNode results) {

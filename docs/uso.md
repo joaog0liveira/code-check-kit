@@ -54,8 +54,26 @@ O resumo fica em `.codecheck/out/summary.md`, ao lado dos relatórios de cada fe
 - O Trivy usa o cache Maven local (`~/.m2/repository`, somente leitura). Projeto cujas dependências nunca foram
   baixadas depende do Maven Central, que bloqueia temporariamente quem faz muitas consultas (erro 429). Nesse caso o
   resultado é `não rodou`: baixe as dependências antes com `mvn dependency:resolve`.
-- Gradle exige `gradle.lockfile` ao lado de cada `build.gradle`.
+- Dependências: veja a tabela abaixo. O que não puder ser analisado deixa o Trivy como `não rodou`.
+- O kit só tem regras de padrões para Java. Código em outra linguagem aparece como aviso "código não analisado".
 - Ausência de alertas não garante que o projeto é seguro.
+
+## Dependências por linguagem
+
+| Projeto | O que precisa estar no repositório |
+|---|---|
+| Maven | `pom.xml` com as dependências já baixadas |
+| Gradle | `gradle.lockfile` ao lado de cada `build.gradle` |
+| .NET | `packages.lock.json` ao lado de cada projeto (`RestorePackagesWithLockFile`), ou `packages.config` |
+| Node | `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` ou `bun.lock` |
+| Python | `requirements.txt` com versões fixas (`==`), `poetry.lock`, `uv.lock` ou `Pipfile.lock` |
+| Go | `go.mod` |
+| Rust, PHP, Ruby, Dart | `Cargo.lock`, `composer.lock`, `Gemfile.lock`, `pubspec.lock` |
+| Swift, CocoaPods, Elixir | `Package.resolved`, `Podfile.lock`, `mix.lock` |
+| C/C++ (Conan), Scala, Julia | `conan.lock`, `build.sbt.lock`, `Manifest.toml` |
+
+`vcpkg`, Deno, Perl, Haskell e R (`renv`) não são analisados: o resultado é `não rodou`. Um gerenciador fora desta
+lista pode passar sem ser notado; confira no resumo e avise.
 
 ## Regras de negócio
 

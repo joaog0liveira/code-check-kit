@@ -32,4 +32,6 @@ por digest. Antes de trocar qualquer versão, leia os avisos de segurança do fo
 | Trivy e dependência sem versão resolvida | pacote listado sem `Version` | `não rodou` |
 | Trivy e `.trivyignore` | desligado com `--ignorefile ""` | sem efeito |
 | Trivy e comentário `#trivy:ignore:...` | **é obedecido e não há opção para desligar** | o gate procura esses comentários e barra |
+| Trivy e manifesto sem lockfile (.NET, `pyproject.toml`, entre outros), `requirements.txt` sem `==` ou com outro nome | **ignora em silêncio** | o gate exige cada arquivo analisado no relatório; senão `não rodou` |
+| Semgrep e linguagem sem regra | não analisa e não avisa | aviso "código não analisado" |
 | Trivy e dependências `provided`, `system` ou `optional` | **não são analisadas** | aparecem como aviso no resultado |
