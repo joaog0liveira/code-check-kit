@@ -5,6 +5,11 @@ use crate::config::ConfigException;
 use crate::core::Mode;
 use crate::gate::{Gate, GateFailure};
 use crate::process::SystemCommandRunner;
+use crate::project_checks::architecture::ArchitectureScanner;
+use crate::project_checks::commands::TestRun;
+use crate::project_checks::queries::QueryScanner;
+use crate::project_checks::rules::RulesScanner;
+use crate::project_checks::tests_scan::ProjectTestsScanner;
 use crate::scanners::gitleaks::GitleaksScanner;
 use crate::scanners::semgrep::SemgrepScanner;
 use crate::scanners::trivy::TrivyScanner;
@@ -76,8 +81,17 @@ fn execute(args: &[String]) -> Result<(i32, String), Failure> {
         ))));
     }
     let runner = SystemCommandRunner;
+    let tests = TestRun::new();
     let gate = Gate::new(
-        vec![Box::new(GitleaksScanner), Box::new(SemgrepScanner), Box::new(TrivyScanner::new())],
+        vec![
+            Box::new(GitleaksScanner),
+            Box::new(SemgrepScanner),
+            Box::new(TrivyScanner::new()),
+            Box::new(ProjectTestsScanner::new(&tests)),
+            Box::new(ArchitectureScanner::new(&tests)),
+            Box::new(QueryScanner::new(&tests)),
+            Box::new(RulesScanner::new(&tests)),
+        ],
         &runner,
     );
     match gate.check(&project, mode, base.as_deref()) {

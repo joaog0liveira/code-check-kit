@@ -1,4 +1,5 @@
 pub mod bundle;
+pub mod project_checks;
 pub mod cli;
 pub mod gate;
 pub mod process;

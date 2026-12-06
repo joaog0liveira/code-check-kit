@@ -1,3 +1,5 @@
+pub(crate) use uncovered::project_files;
+
 pub mod gitleaks;
 pub mod semgrep;
 pub mod trivy;
