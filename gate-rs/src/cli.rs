@@ -44,9 +44,32 @@ enum Failure {
     Crashed(String),
 }
 
-fn execute(args: &[String]) -> Result<(i32, String), Failure> {
-    if args.first().map(String::as_str) == Some("hook") {
+fn install_hook(args: &[String]) -> Result<(i32, String), Failure> {
+    if args.len() != 2 && args.len() != 4 || args.get(1).map(String::as_str) != Some("instalar") || args.len() == 4 && args.get(2).map(String::as_str) != Some("--projeto") {
         return Err(Failure::Config(ConfigException::new(HOOK_USAGE)));
+    }
+    let project = if args.len() == 4 { Path::new(&args[3]).to_path_buf() } else { Path::new("").to_path_buf() };
+    let project = std::path::absolute(&project).unwrap_or(project);
+    let program = crate::hooks::program_path().map_err(Failure::Config)?;
+    match crate::hooks::install(&project, &program, &SystemCommandRunner) {
+        Ok(message) => Ok((0, message)),
+        Err(crate::hooks::InstallFailure::Config(error)) => Err(Failure::Config(error)),
+        Err(crate::hooks::InstallFailure::Io(error)) => Err(Failure::Crashed(error.to_string())),
+    }
+}
+
+fn execute(args: &[String]) -> Result<(i32, String), Failure> {
+    if args.first().map(String::as_str) == Some("hook-plugin") {
+        let mut input = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|error| Failure::Crashed(error.to_string()))?;
+        let project = std::env::var("CLAUDE_PROJECT_DIR").ok();
+        return Ok(match crate::hooks::decide(&input, project.as_deref()) {
+            Some(reason) => (0, crate::hooks::ask_json(&reason)),
+            None => (0, String::new()),
+        });
+    }
+    if args.first().map(String::as_str) == Some("hook") {
+        return install_hook(args);
     }
     if args.first().map(String::as_str) != Some("check") {
         return Err(Failure::Config(ConfigException::new(USAGE)));
